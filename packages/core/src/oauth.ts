@@ -7,7 +7,7 @@ import { OAuthAuthorization } from "@bymorning/schema/oauth-authorization"
 import { OAuthClient } from "@bymorning/schema/oauth-client"
 import { OAuthGrant } from "@bymorning/schema/oauth-grant"
 import { Workspace } from "@bymorning/schema/workspace"
-import { and, desc, eq, gt, isNull } from "drizzle-orm"
+import { and, desc, eq, gt, inArray, isNull, not } from "drizzle-orm"
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { createHash, randomBytes } from "node:crypto"
 import { Audit } from "./audit.js"
@@ -26,24 +26,40 @@ export class InvalidGrantError extends Schema.TaggedError<InvalidGrantError>()("
 export class NotFoundError extends Schema.TaggedError<NotFoundError>()("OAuth.NotFoundError", {
   id: OAuthGrant.ID,
 }) {}
+/** The client may not request this Audience: `api` is reserved for Configured Clients. */
+export class AudienceError extends Schema.TaggedError<AudienceError>()("OAuth.AudienceError", {
+  clientID: OAuthClient.ID,
+  audience: OAuthGrant.Audience,
+}) {}
 
 export interface Interface {
   readonly register: (input: {
     name?: string
     redirectUris: ReadonlyArray<string>
   }) => Effect.Effect<{ id: OAuthClient.ID }>
+  /**
+   * Make `clients` the installation's Configured Clients: create or update each, and demote any other client that
+   * was configured. A demoted client's `api` grants fall back to the `gateway` Audience.
+   */
+  readonly configure: (clients: ReadonlyArray<OAuthClient.Configured>) => Effect.Effect<void>
   readonly client: (
     id: OAuthClient.ID,
-  ) => Effect.Effect<{ id: OAuthClient.ID; name: string | null; redirectUris: ReadonlyArray<string> } | undefined>
+  ) => Effect.Effect<
+    { id: OAuthClient.ID; name: string | null; redirectUris: ReadonlyArray<string>; configured: boolean } | undefined
+  >
   readonly authorize: (input: {
     clientID: OAuthClient.ID
     redirectURI: string
     state?: string
     codeChallenge: string
-  }) => Effect.Effect<OAuthAuthorization.ID>
+    audience: OAuthGrant.Audience
+  }) => Effect.Effect<OAuthAuthorization.ID, AudienceError>
   readonly request: (
     id: OAuthAuthorization.ID,
-  ) => Effect.Effect<{ clientID: OAuthClient.ID; clientName: string }, RequestNotFoundError>
+  ) => Effect.Effect<
+    { clientID: OAuthClient.ID; clientName: string; audience: OAuthGrant.Audience },
+    RequestNotFoundError
+  >
   readonly approve: (input: {
     requestID: OAuthAuthorization.ID
     workspaceID: Workspace.ID
@@ -72,9 +88,13 @@ export interface Interface {
 export interface Tokens {
   readonly accessToken: string
   readonly refreshToken: string
+  readonly audience: OAuthGrant.Audience
 }
 export interface GrantInfo extends OAuthGrant.Info {}
 export interface Authority {
+  readonly grantID: OAuthGrant.ID
+  /** The grant's Audience; `api` only while its client is still a Configured Client. */
+  readonly audience: OAuthGrant.Audience
   readonly workspaceID: Workspace.ID
   readonly accountID: import("@bymorning/schema/account").ID
   readonly userID: import("@bymorning/schema/user").ID
@@ -89,6 +109,9 @@ const token = () => randomBytes(32).toString("base64url")
 const accessLifetimeMillis = 3_600_000
 /** Refresh tokens expire 30 days after the grant is issued; rotation never extends it. */
 const refreshLifetimeMillis = 30 * 24 * 3_600_000
+/** `api` holds only while the grant's client is still a Configured Client; otherwise the grant reaches the Gateways. */
+const effective = (audience: OAuthGrant.Audience, configured: boolean): OAuthGrant.Audience =>
+  audience === "api" && configured ? "api" : "gateway"
 const redirect = (uri: string, values: Record<string, string | undefined>) => {
   const url = new URL(uri)
   for (const [key, value] of Object.entries(values)) if (value !== undefined) url.searchParams.append(key, value)
@@ -113,6 +136,46 @@ export const layer = Layer.effect(
         .pipe(Effect.orDie)
       return { id }
     })
+    const configure = Effect.fn("OAuth.configure")(function* (clients: ReadonlyArray<OAuthClient.Configured>) {
+      yield* database
+        .transact(
+          Effect.gen(function* () {
+            for (const configured of clients) {
+              yield* database.use("OAuth.configure", (db) =>
+                db
+                  .insert(OAuthClientTable)
+                  .values({
+                    id: configured.id,
+                    name: configured.name,
+                    redirectUris: configured.redirectUris,
+                    configured: true,
+                  })
+                  .onConflictDoUpdate({
+                    target: OAuthClientTable.id,
+                    set: {
+                      name: configured.name,
+                      redirectUris: configured.redirectUris,
+                      configured: true,
+                      timeDeleted: null,
+                    },
+                  }),
+              )
+            }
+            const ids = clients.map((configured) => configured.id)
+            yield* database.use("OAuth.demote", (db) =>
+              db
+                .update(OAuthClientTable)
+                .set({ configured: false })
+                .where(
+                  ids.length === 0
+                    ? eq(OAuthClientTable.configured, true)
+                    : and(eq(OAuthClientTable.configured, true), not(inArray(OAuthClientTable.id, ids))),
+                ),
+            )
+          }),
+        )
+        .pipe(Effect.orDie)
+    })
     const client = Effect.fn("OAuth.client")(function* (id: OAuthClient.ID) {
       return (yield* database
         .use("OAuth.client", (db) =>
@@ -121,6 +184,7 @@ export const layer = Layer.effect(
               id: OAuthClientTable.id,
               name: OAuthClientTable.name,
               redirectUris: OAuthClientTable.redirectUris,
+              configured: OAuthClientTable.configured,
             })
             .from(OAuthClientTable)
             .where(and(eq(OAuthClientTable.id, id), isNull(OAuthClientTable.timeDeleted)))
@@ -133,7 +197,10 @@ export const layer = Layer.effect(
       redirectURI: string
       state?: string
       codeChallenge: string
+      audience: OAuthGrant.Audience
     }) {
+      if (input.audience === "api" && (yield* client(input.clientID))?.configured !== true)
+        return yield* new AudienceError({ clientID: input.clientID, audience: input.audience })
       const id = OAuthAuthorization.ID.create()
       const now = new Date()
       yield* database
@@ -144,6 +211,7 @@ export const layer = Layer.effect(
             redirect_uri: input.redirectURI,
             state: input.state,
             code_challenge: input.codeChallenge,
+            audience: input.audience,
             status: "pending",
             timeExpires: new Date(now.getTime() + 600_000),
           }),
@@ -175,7 +243,11 @@ export const layer = Layer.effect(
     })
     const request = Effect.fn("OAuth.request")(function* (id: OAuthAuthorization.ID) {
       const row = yield* pending(id)
-      return { clientID: row.oauth_client.id, clientName: row.oauth_client.name ?? row.oauth_client.id }
+      return {
+        clientID: row.oauth_client.id,
+        clientName: row.oauth_client.name ?? row.oauth_client.id,
+        audience: row.oauth_authorization.audience,
+      }
     })
     const approve = Effect.fn("OAuth.approve")(function* (input: {
       requestID: OAuthAuthorization.ID
@@ -292,6 +364,7 @@ export const layer = Layer.effect(
               accountId: row.accountId,
               userId: row.userId,
               workspaceId: row.workspaceId,
+              audience: row.audience,
             }
             yield* database.use("OAuth.grant", (db) =>
               db.insert(OAuthGrantTable).values({
@@ -328,10 +401,10 @@ export const layer = Layer.effect(
               action: "oauth.grant.create",
               workspaceID: authority.workspaceId,
               target: grantId,
-              detail: { clientID: input.clientID },
+              detail: { clientID: input.clientID, audience: authority.audience },
               outcome: "success",
             })
-            return { accessToken, refreshToken }
+            return { accessToken, refreshToken, audience: authority.audience }
           }).pipe(Effect.orDie),
         )
         .pipe(Effect.catchTag("SqlError", () => Effect.die(new Error("OAuth persistence failed"))))
@@ -346,8 +419,16 @@ export const layer = Layer.effect(
             const now = new Date()
             const active = (yield* database.use("OAuth.refreshAuthority", (db) =>
               db
-                .select({ id: OAuthGrantTable.id })
+                .select({
+                  id: OAuthGrantTable.id,
+                  audience: OAuthGrantTable.audience,
+                  configured: OAuthClientTable.configured,
+                })
                 .from(OAuthGrantTable)
+                .innerJoin(
+                  OAuthClientTable,
+                  and(eq(OAuthClientTable.id, OAuthGrantTable.clientId), isNull(OAuthClientTable.timeDeleted)),
+                )
                 .innerJoin(
                   AccountTable,
                   and(
@@ -398,7 +479,8 @@ export const layer = Layer.effect(
                   .where(and(eq(OAuthGrantTable.id, active.id), eq(OAuthGrantTable.refresh_hash, presented)))
                   .returning({ id: OAuthGrantTable.id }),
               )
-              if (changed.length > 0) return { accessToken, refreshToken }
+              if (changed.length > 0)
+                return { accessToken, refreshToken, audience: effective(active.audience, active.configured) }
               // Lost a rotation race: fall through to superseded-hash reuse detection.
             }
             // A presented hash that was rotated out is refresh-token reuse:
@@ -439,16 +521,23 @@ export const layer = Layer.effect(
       return result
     })
     const resolveAccess = Effect.fn("OAuth.resolveAccess")(function* (value: string) {
-      return (yield* database
+      const row = (yield* database
         .use("OAuth.resolveAccess", (db) =>
           db
             .select({
+              grantID: OAuthGrantTable.id,
+              audience: OAuthGrantTable.audience,
+              configured: OAuthClientTable.configured,
               accountID: OAuthGrantTable.accountId,
               userID: OAuthGrantTable.userId,
               workspaceID: OAuthGrantTable.workspaceId,
               role: UserTable.role,
             })
             .from(OAuthGrantTable)
+            .innerJoin(
+              OAuthClientTable,
+              and(eq(OAuthClientTable.id, OAuthGrantTable.clientId), isNull(OAuthClientTable.timeDeleted)),
+            )
             .innerJoin(
               AccountTable,
               and(
@@ -484,6 +573,9 @@ export const layer = Layer.effect(
             .limit(1),
         )
         .pipe(Effect.orDie))[0]
+      if (row === undefined) return undefined
+      const { configured, ...authority } = row
+      return { ...authority, audience: effective(row.audience, configured) } satisfies Authority
     })
     const list = Effect.fn("OAuth.list")(function* (account: AccountActor) {
       const rows = yield* database
@@ -493,6 +585,8 @@ export const layer = Layer.effect(
               id: OAuthGrantTable.id,
               clientID: OAuthGrantTable.clientId,
               clientName: OAuthClientTable.name,
+              audience: OAuthGrantTable.audience,
+              configured: OAuthClientTable.configured,
               createdAt: OAuthGrantTable.timeCreated,
               updatedAt: OAuthGrantTable.timeUpdated,
               expiresAt: OAuthGrantTable.timeRefreshExpires,
@@ -513,6 +607,7 @@ export const layer = Layer.effect(
         id: row.id,
         clientID: row.clientID,
         clientName: row.clientName ?? row.clientID,
+        audience: effective(row.audience, row.configured),
         createdAt: DateTime.fromDateUnsafe(row.createdAt),
         updatedAt: DateTime.fromDateUnsafe(row.updatedAt),
         expiresAt: DateTime.fromDateUnsafe(row.expiresAt),
@@ -577,6 +672,7 @@ export const layer = Layer.effect(
     })
     return Service.of({
       register,
+      configure,
       client,
       authorize,
       request,

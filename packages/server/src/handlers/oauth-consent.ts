@@ -37,7 +37,7 @@ export const OAuthConsentHandler = (appOrigin: string) => HttpApiBuilder.group(A
         const client = yield* oauth.client(request.clientID)
         // A request always has a registered client; if it vanished, refuse rather than show an unverified page.
         if (client === undefined) return yield* notFound(query.id)
-        return { ...request, redirectOrigins: redirectOrigins(client.redirectUris) }
+        return { ...request, redirectOrigins: redirectOrigins(client.redirectUris), configured: client.configured }
       }),
     )
     .handle("oauth.approve", ({ payload }) => Effect.gen(function* () {

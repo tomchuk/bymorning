@@ -13,7 +13,12 @@ import {
   ServiceUnavailableError,
   UnauthorizedError,
 } from "@bymorning/protocol/errors"
-import { CurrentAccount, CurrentSession } from "@bymorning/protocol/middleware/account-middleware"
+import {
+  CallerMiddleware,
+  CurrentAccount,
+  CurrentGrant,
+  CurrentSession,
+} from "@bymorning/protocol/middleware/account-middleware"
 import { CurrentActor } from "@bymorning/protocol/middleware/workspace-middleware"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { Headers, HttpServerRequest, HttpServerResponse } from "effect/http"
@@ -25,6 +30,7 @@ import { WebCookie } from "../web-cookie.js"
 import { AccountMiddleware, SessionWorkspaceMiddleware, WorkspaceMiddleware } from "../api.js"
 import { GatewayActor, GatewayMiddleware } from "@bymorning/gateway/api"
 import { Actor } from "@bymorning/core/actor"
+import { OAuth } from "@bymorning/core/oauth"
 import { clientIP, parseTrustedProxy } from "./rate-limit.js"
 
 /** Client network context for the Audit record, from the connection peer and headers. */
@@ -62,29 +68,83 @@ export const reservedCookieValues = (header: string | undefined, name: string): 
         .filter((part) => part.startsWith(`${name}=`))
         .map((part) => part.slice(name.length + 1))
 
-/** Strict Login Session cookie authentication. Raw parsing prevents cookie shadowing. */
+type Authenticated = Parameters<ReturnType<typeof AccountMiddleware.of>["cookie"]>[0]
+
+/** Login Session cookie authentication. Raw parsing prevents cookie shadowing. */
+const cookieAuthentication = (policy: WebCookie.Policy, trustedProxies: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const cookies = yield* WebCookie.Service
+    const auth = yield* Auth.Service
+    return <A, E, R>(httpEffect: Effect.Effect<A, E, R>) =>
+      Effect.gen(function* () {
+        const session = yield* readSession(policy).pipe(Effect.provideService(WebCookie.Service, cookies))
+        const actor = yield* auth.authenticate(session).pipe(
+          Effect.mapError(() => unauthorized()),
+          Effect.catchDefect(() => unavailableDefect("auth.authenticate")),
+        )
+        const context = yield* requestContext(trustedProxies)
+        return yield* httpEffect.pipe(
+          Effect.provideService(CurrentAccount, actor),
+          Effect.provideService(CurrentSession, session),
+          Effect.provideService(Audit.RequestContext, context),
+        )
+      })
+  })
+
+/** Strict Login Session cookie authentication for Account routes. */
 export const accountLayer = (policy: WebCookie.Policy = WebCookie.secure, trustedProxies: ReadonlyArray<string> = []) =>
   Layer.effect(
     AccountMiddleware,
     Effect.gen(function* () {
-      const cookies = yield* WebCookie.Service
-      const auth = yield* Auth.Service
-      const authenticate = (httpEffect: Parameters<ReturnType<typeof AccountMiddleware.of>["cookie"]>[0]) =>
-        Effect.gen(function* () {
-          const session = yield* readSession(policy).pipe(Effect.provideService(WebCookie.Service, cookies))
-          const actor = yield* auth.authenticate(session).pipe(
-            Effect.mapError(() => unauthorized()),
-            Effect.catchDefect(() => unavailableDefect("auth.authenticate")),
-          )
-          const context = yield* requestContext(trustedProxies)
-          return yield* httpEffect.pipe(
-            Effect.provideService(CurrentAccount, actor),
-            Effect.provideService(CurrentSession, session),
-            Effect.provideService(Audit.RequestContext, context),
-          )
-        })
-      return AccountMiddleware.of({
-        cookie: authenticate,
+      const cookie = yield* cookieAuthentication(policy, trustedProxies)
+      return AccountMiddleware.of({ cookie: (httpEffect: Authenticated) => cookie(httpEffect) })
+    }),
+  )
+
+/**
+ * Workspace route authentication: the Login Session cookie, or an OAuth access token with the `api` Audience. A
+ * request carrying both credentials is refused by both paths, so it can never be read as either one. A bearer request
+ * acts as the grant's Account and is bound to the grant's Workspace through `CurrentGrant`.
+ */
+export const callerLayer = (policy: WebCookie.Policy = WebCookie.secure, trustedProxies: ReadonlyArray<string> = []) =>
+  Layer.effect(
+    CallerMiddleware,
+    Effect.gen(function* () {
+      const cookie = yield* cookieAuthentication(policy, trustedProxies)
+      const oauth = yield* OAuth.Service
+      return CallerMiddleware.of({
+        cookie: (httpEffect: Authenticated) =>
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest
+            if (Option.isSome(Headers.get(request.headers, "authorization"))) return yield* unauthorized()
+            return yield* cookie(httpEffect)
+          }),
+        bearer: (httpEffect: Authenticated, { credential }) =>
+          Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest
+            const cookies = reservedCookieValues(
+              Option.getOrUndefined(Headers.get(request.headers, "cookie")),
+              policy.accountName,
+            )
+            if (cookies.length > 0) return yield* unauthorized()
+            const token = Redacted.value(credential)
+            if (token === "") return yield* unauthorized()
+            const authority = yield* oauth
+              .resolveAccess(token)
+              .pipe(Effect.catchDefect(() => unavailableDefect("oauth.resolveAccess")))
+            if (authority === undefined) return yield* unauthorized()
+            if (authority.audience !== "api")
+              return yield* new UnauthorizedError({ message: "This access token was not granted the api scope" })
+            const context = yield* requestContext(trustedProxies)
+            return yield* httpEffect.pipe(
+              Effect.provideService(
+                CurrentAccount,
+                new AccountActor({ type: "account", properties: { accountID: authority.accountID } }),
+              ),
+              Effect.provideService(CurrentGrant, { grantID: authority.grantID, workspaceID: authority.workspaceID }),
+              Effect.provideService(Audit.RequestContext, context),
+            )
+          }),
       })
     }),
   )
@@ -162,10 +222,26 @@ const bearerToken = (authorization: string): string | undefined => {
 
 const unsafe = new Set(["POST", "PUT", "PATCH", "DELETE"])
 
+/**
+ * Cross-site request forgery defense for cookie requests: an unsafe method must come from the app's own origin. A
+ * bearer request (`CurrentGrant` set) is exempt: a browser never attaches an `Authorization` header on its own, so a
+ * forged cross-site request cannot carry one.
+ */
 export const validateOrigin = (request: HttpServerRequest.HttpServerRequest, appOrigin: string) =>
-  unsafe.has(request.method) && Option.getOrUndefined(Headers.get(request.headers, "origin")) !== appOrigin
-    ? Effect.fail(new ForbiddenError({ message: "Origin not allowed" }))
-    : Effect.void
+  Effect.gen(function* () {
+    if ((yield* CurrentGrant) !== undefined) return
+    if (unsafe.has(request.method) && Option.getOrUndefined(Headers.get(request.headers, "origin")) !== appOrigin)
+      return yield* new ForbiddenError({ message: "Origin not allowed" })
+  })
+
+/** A bearer request reaches only its grant's Workspace; any other selection is refused as if it did not exist. */
+const grantWorkspace = (requested: Workspace.ID | undefined) =>
+  Effect.gen(function* () {
+    const grant = yield* CurrentGrant
+    if (grant === undefined) return requested
+    if (requested !== undefined && requested !== grant.workspaceID) return yield* unauthorized()
+    return grant.workspaceID
+  })
 
 /** Select membership once and provide the complete bound Workspace capability Layer. */
 export const workspaceMiddlewareLayer = (appOrigin: string) =>
@@ -180,12 +256,13 @@ export const workspaceMiddlewareLayer = (appOrigin: string) =>
           yield* validateOrigin(request, appOrigin)
           const account = yield* CurrentAccount
           const raw = new URL(request.url, appOrigin).searchParams.get("workspace")
-          const workspaceID =
+          const workspaceID = yield* grantWorkspace(
             raw === null
               ? undefined
               : yield* Schema.decodeUnknownEffect(Workspace.ID)(raw).pipe(
                   Effect.mapError(() => new InvalidRequestError({ message: "Invalid request" })),
-                )
+                ),
+          )
           const actor = yield* users.select({ account, ...(workspaceID === undefined ? {} : { workspaceID }) }).pipe(
             Effect.mapError(() => unauthorized()),
             Effect.catchDefect(() => unavailableDefect("user.select")),
@@ -266,9 +343,11 @@ export const sessionWorkspaceMiddlewareLayer = (appOrigin: string) =>
             return yield* new SessionNotFoundError({ sessionID, message: `Session not found: ${sessionID}` })
           }
           const sessionAccountID = session.accountID
+          const grant = yield* CurrentGrant
           if (
             sessionAccountID === null ||
             sessionAccountID !== account.properties.accountID ||
+            (grant !== undefined && grant.workspaceID !== session.workspaceID) ||
             session.userDeleted !== null ||
             session.accountStatus !== "active" ||
             session.accountDeleted !== null ||

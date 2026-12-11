@@ -415,6 +415,7 @@ export const resolve = <R = never>(selection: Selection<R>) =>
         ...(development ? {} : { installPackage: false }),
         ...(selection.local === undefined ? {} : { local: selection.local }),
         ...(seed === undefined ? {} : { seed }),
+        oauthClients: resolved.oauthClients,
         ...(Option.isSome(common.tls) ? { tls: common.tls.value } : {}),
         ...(Option.isSome(common.hardening.setupToken) ? { setupToken: common.hardening.setupToken.value } : {}),
         ...(Option.isSome(common.hardening.banner) ? { banner: common.hardening.banner.value } : {}),

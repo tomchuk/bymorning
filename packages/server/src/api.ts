@@ -6,13 +6,13 @@ import {
   ServiceUnavailableError,
   UnauthorizedError,
 } from "@bymorning/protocol/errors"
-import { AccountMiddleware, CurrentAccount } from "@bymorning/protocol/middleware/account-middleware"
+import { AccountMiddleware, CallerMiddleware, CurrentAccount } from "@bymorning/protocol/middleware/account-middleware"
 import { CurrentActor } from "@bymorning/protocol/middleware/workspace-middleware"
 import { HttpApiMiddleware } from "effect/http-api"
 import type { WorkspaceMap } from "./workspace-map.js"
 import { OAuthRawGroup } from "./oauth-api.js"
 
-export { AccountMiddleware }
+export { AccountMiddleware, CallerMiddleware }
 /** Server runtime implementation key for Workspace selection and capability binding. */
 export class WorkspaceMiddleware extends HttpApiMiddleware.Service<
   WorkspaceMiddleware,
@@ -36,5 +36,5 @@ export class SessionWorkspaceMiddleware extends HttpApiMiddleware.Service<
 }) {}
 
 /** Server-specialized HTTP contract for the browser control plane and health endpoint. */
-export class Api extends makeApi(AccountMiddleware, WorkspaceMiddleware, SessionWorkspaceMiddleware)
+export class Api extends makeApi(AccountMiddleware, CallerMiddleware, WorkspaceMiddleware, SessionWorkspaceMiddleware)
   .add(OAuthRawGroup) {}

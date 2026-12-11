@@ -5,7 +5,7 @@ import { OAuthGrant } from "@bymorning/schema/oauth-grant"
 import { User } from "@bymorning/schema/user"
 import { Workspace } from "@bymorning/schema/workspace"
 import { sql } from "drizzle-orm"
-import { check, foreignKey, index, jsonb, pgTable, text, uniqueIndex, varchar } from "drizzle-orm/pg-core"
+import { boolean, check, foreignKey, index, jsonb, pgTable, text, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 import { AccountTable } from "./account.sql.js"
 import { timestamps, utc } from "./timestamps.js"
 import { UserTable } from "./user.sql.js"
@@ -15,6 +15,8 @@ export const OAuthClientTable = pgTable("oauth_client", {
   id: varchar("id", { length: 30 }).$type<OAuthClient.ID>().primaryKey(),
   name: text(),
   redirectUris: jsonb("redirect_uris").$type<ReadonlyArray<string>>().notNull(),
+  /** A Configured Client, declared by the installation; only these may request the `api` Audience. */
+  configured: boolean().notNull().default(false),
   ...timestamps,
 })
 
@@ -26,6 +28,10 @@ export const OAuthGrantTable = pgTable(
     accountId: varchar("account_id", { length: 30 }).$type<Account.ID>().notNull(),
     userId: varchar("user_id", { length: 30 }).$type<User.ID>().notNull(),
     workspaceId: varchar("workspace_id", { length: 30 }).$type<Workspace.ID>().notNull(),
+    audience: text({ enum: ["gateway", "api"] })
+      .$type<OAuthGrant.Audience>()
+      .notNull()
+      .default("gateway"),
     access_hash: text().notNull(),
     refresh_hash: text().notNull(),
     /**
@@ -42,6 +48,7 @@ export const OAuthGrantTable = pgTable(
   (table) => [
     uniqueIndex("oauth_grant_access_hash_unique").on(table.access_hash),
     uniqueIndex("oauth_grant_refresh_hash_unique").on(table.refresh_hash),
+    check("oauth_grant_audience_check", sql`${table.audience} in ('gateway', 'api')`),
     index("oauth_grant_account_idx").on(table.accountId),
     foreignKey({
       columns: [table.clientId],
@@ -74,6 +81,10 @@ export const OAuthAuthorizationTable = pgTable(
     redirect_uri: text().notNull(),
     state: text(),
     code_challenge: text().notNull(),
+    audience: text({ enum: ["gateway", "api"] })
+      .$type<OAuthGrant.Audience>()
+      .notNull()
+      .default("gateway"),
     status: text({ enum: ["pending", "approved", "consumed"] }).notNull(),
     code_hash: text(),
     accountId: varchar("account_id", { length: 30 }).$type<Account.ID>(),
@@ -86,6 +97,7 @@ export const OAuthAuthorizationTable = pgTable(
   (table) => [
     uniqueIndex("oauth_authorization_code_hash_unique").on(table.code_hash),
     check("oauth_authorization_status_check", sql`${table.status} in ('pending', 'approved', 'consumed')`),
+    check("oauth_authorization_audience_check", sql`${table.audience} in ('gateway', 'api')`),
     foreignKey({
       columns: [table.clientId],
       foreignColumns: [OAuthClientTable.id],

@@ -46,6 +46,8 @@ export interface Settings {
   readonly local?: Auth.Local
   /** Host Auth Provider seed for init and legacy login callback matching. */
   readonly seed?: AuthProvider.Seed
+  /** The installation's Configured Clients (OAUTH_CLIENTS); applied at boot, replacing the previous set. */
+  readonly oauthClients?: ReadonlyArray<OAuthClient.Configured>
   /** Operator-supplied setup token (SETUP_TOKEN). Used on first boot and accepted as an override while configured. */
   readonly setupToken?: Redacted.Redacted<string>
   /** System use notification text shown on the sign-in page; requires acknowledgment before continuing. */
@@ -70,6 +72,7 @@ import { Cipher } from "@bymorning/core/cipher"
 import { Project } from "@bymorning/core/project"
 import { Workspace } from "@bymorning/core/workspace"
 import { OAuth } from "@bymorning/core/oauth"
+import type { OAuthClient } from "@bymorning/schema/oauth-client"
 import { IntegrationOAuthCallback } from "@bymorning/core/integration-oauth-callback"
 import { LLMGateway } from "@bymorning/gateway/llm-gateway"
 import { ToolGateway } from "@bymorning/gateway/tool-gateway"
@@ -99,6 +102,8 @@ export interface Config {
   readonly local?: Auth.Local
   /** Host Auth Provider seed for init and legacy login callback matching. */
   readonly seed?: AuthProvider.Seed
+  /** The installation's Configured Clients (OAUTH_CLIENTS); applied at boot, replacing the previous set. */
+  readonly oauthClients?: ReadonlyArray<OAuthClient.Configured>
   /** Operator-supplied setup token (SETUP_TOKEN). Used on first boot and accepted as an override while configured. */
   readonly setupToken?: Redacted.Redacted<string>
   /** Credential-at-rest Cipher backend. Required: each host must decide (KMS in AWS, key file locally). */
@@ -153,6 +158,13 @@ export const process = <EDatabase = never, EStorage = never, EIdentity = never, 
       ),
     ),
     deps: [authProvider],
+  })
+  const oauthBoot = makeGlobalNode({
+    name: "@bymorning/core/OAuth.configure",
+    layer: Layer.effectDiscard(
+      OAuth.Service.pipe(Effect.flatMap((service) => service.configure(config.oauthClients ?? []))),
+    ),
+    deps: [OAuth.node],
   })
   // Re-encrypt legacy plaintext secret columns before traffic is served. A
   // migration failure never crashes the host: reads still accept legacy
@@ -309,6 +321,7 @@ export const process = <EDatabase = never, EStorage = never, EIdentity = never, 
         scheduler.boot,
         auditPrune,
         authProviderBoot,
+        oauthBoot,
         cipherBoot,
         purgeBoot,
         serviceAccount,

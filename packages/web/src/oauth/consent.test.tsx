@@ -62,6 +62,8 @@ it("renders the client and workspaces and approves the selected workspace", asyn
     clientName: "Example MCP",
     clientID: "ocl_test" as ApiOauthRequestGetOutput["clientID"],
     redirectOrigins: ["http://127.0.0.1:33418"],
+    audience: "gateway",
+    configured: false,
   } satisfies ApiOauthRequestGetOutput)
   const approve = vi.fn().mockResolvedValue({ url: "#approved" })
   mount({ get, approve })
@@ -85,6 +87,8 @@ it("shows where the approval will be sent, and that the client chose its own nam
     clientName: "Claude Code",
     clientID: "ocl_test" as ApiOauthRequestGetOutput["clientID"],
     redirectOrigins: ["http://127.0.0.1:33418", "https://attacker.example"],
+    audience: "gateway",
+    configured: false,
   } satisfies ApiOauthRequestGetOutput)
   mount({ get })
 
@@ -97,6 +101,23 @@ it("shows where the approval will be sent, and that the client chose its own nam
     "https://attacker.example",
   ])
   expect(destination!.textContent).toContain("The name above is chosen by the app itself")
+})
+
+it("tells the member that a Configured Client asks to act as them on the API", async () => {
+  const get = vi.fn().mockResolvedValue({
+    clientName: "evening",
+    clientID: "ocl_evening" as ApiOauthRequestGetOutput["clientID"],
+    redirectOrigins: ["http://127.0.0.1"],
+    audience: "api",
+    configured: true,
+  } satisfies ApiOauthRequestGetOutput)
+  mount({ get })
+
+  await screen.findByRole("heading", { name: "evening wants access to a workspace" })
+  const audience = document.querySelector("[data-oauth-audience=api]")
+  expect(audience?.textContent).toContain("act as you in the workspace you choose")
+  expect(audience?.textContent).toContain("except managing keys and credentials")
+  expect(document.querySelector("[data-oauth-destination]")?.textContent).not.toContain("chosen by the app itself")
 })
 
 it("renders an unavailable state when the authorization request is not found", async () => {
@@ -116,7 +137,13 @@ it("renders an unavailable state when the authorization request is not found", a
 it("re-enables denial after a rejected request and redirects only after a successful retry", async () => {
   const deny = vi.fn().mockRejectedValueOnce(new Error("Cancellation failed")).mockResolvedValue({ url: "#denied" })
   mount({
-    get: vi.fn().mockResolvedValue({ clientName: "Example", clientID: "ocl_test", redirectOrigins: [] }),
+    get: vi.fn().mockResolvedValue({
+      clientName: "Example",
+      clientID: "ocl_test",
+      redirectOrigins: [],
+      audience: "gateway",
+      configured: false,
+    }),
     deny,
   })
   await userEvent.click(await screen.findByRole("button", { name: "Cancel" }))
@@ -133,7 +160,13 @@ it("does not redirect a newer request when the old approval completes", async ()
   const approve = vi.fn(() => gate.promise)
   const deny = vi.fn().mockResolvedValue({ url: "#new-request" })
   const { history } = mount({
-    get: vi.fn().mockResolvedValue({ clientName: "Example", clientID: "ocl_test", redirectOrigins: [] }),
+    get: vi.fn().mockResolvedValue({
+      clientName: "Example",
+      clientID: "ocl_test",
+      redirectOrigins: [],
+      audience: "gateway",
+      configured: false,
+    }),
     approve,
     deny,
   })

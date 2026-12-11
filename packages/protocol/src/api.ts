@@ -23,7 +23,7 @@ import { SkillGroup } from "./groups/skill.js"
 import { CommandGroup } from "./groups/command.js"
 import { ReferenceGroup } from "./groups/reference.js"
 import { UsageGroup } from "./groups/usage.js"
-import { AccountMiddleware } from "./middleware/account-middleware.js"
+import { AccountMiddleware, CallerMiddleware } from "./middleware/account-middleware.js"
 import { AuditGroup } from "./groups/audit.js"
 import { WorkspaceMiddleware } from "./middleware/workspace-middleware.js"
 import { SchemaErrorMiddleware } from "./middleware/schema-error.js"
@@ -41,12 +41,15 @@ import { ShareGroup } from "./groups/share.js"
 export const makeApi = <
   AccountMiddlewareId extends HttpApiMiddleware.AnyId,
   AccountMiddlewareService,
+  CallerMiddlewareId extends HttpApiMiddleware.AnyId,
+  CallerMiddlewareService,
   WorkspaceMiddlewareId extends HttpApiMiddleware.AnyId,
   WorkspaceMiddlewareService,
   PersistedSessionMiddlewareId extends HttpApiMiddleware.AnyId,
   PersistedSessionMiddlewareService,
 >(
   accountMiddleware: Context.Key<AccountMiddlewareId, AccountMiddlewareService>,
+  callerMiddleware: Context.Key<CallerMiddlewareId, CallerMiddlewareService>,
   workspaceMiddleware: Context.Key<WorkspaceMiddlewareId, WorkspaceMiddlewareService>,
   persistedSessionMiddleware: Context.Key<PersistedSessionMiddlewareId, PersistedSessionMiddlewareService>,
 ) => {
@@ -75,17 +78,22 @@ export const makeApi = <
     .add(ModelGroup.middleware(workspaceMiddleware))
     .add(IntegrationGroup.middleware(workspaceMiddleware))
     .add(McpSettingsGroup.middleware(workspaceMiddleware))
-    .add(CredentialGroup.middleware(workspaceMiddleware))
     .add(WebSearchGroup.middleware(workspaceMiddleware))
     .add(makeSessionGroup(workspaceMiddleware, persistedSessionMiddleware))
     .add(makeMessageGroup(persistedSessionMiddleware))
     .add(makeEventGroup(workspaceMiddleware))
     .add(AgentGroup.middleware(workspaceMiddleware))
     .add(AuditGroup.middleware(workspaceMiddleware))
-    .add(ServiceAccountGroup.middleware(workspaceMiddleware))
     .add(BudgetGroup.middleware(workspaceMiddleware))
     .add(makePermissionGroup(workspaceMiddleware, persistedSessionMiddleware))
     .add(makeFormGroup(workspaceMiddleware, persistedSessionMiddleware))
+    .middleware(SchemaErrorMiddleware)
+    .middleware(callerMiddleware)
+  // Keys and Credentials outlive an OAuth grant, so minting them stays with the browser Login Session: a bearer
+  // token must not be able to turn itself into access that survives its revocation.
+  const workspaceAdmin = HttpApi.make("workspaceAdmin")
+    .add(CredentialGroup.middleware(workspaceMiddleware))
+    .add(ServiceAccountGroup.middleware(workspaceMiddleware))
     .middleware(SchemaErrorMiddleware)
     .middleware(accountMiddleware)
   return HttpApi.make("api")
@@ -95,6 +103,7 @@ export const makeApi = <
     .middleware(SchemaErrorMiddleware)
     .addHttpApi(account)
     .addHttpApi(workspace)
+    .addHttpApi(workspaceAdmin)
     .annotateMerge(
       OpenApi.annotations({
         title: "ByMorning API",
@@ -105,4 +114,4 @@ export const makeApi = <
 }
 
 /** Complete portable HTTP contract used by runtimes, clients, and protocol tooling. */
-export class Api extends makeApi(AccountMiddleware, WorkspaceMiddleware, WorkspaceMiddleware) {}
+export class Api extends makeApi(AccountMiddleware, CallerMiddleware, WorkspaceMiddleware, WorkspaceMiddleware) {}

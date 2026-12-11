@@ -54,6 +54,12 @@ An authenticated identity that a request or background operation acts as. A pers
 
 Authentication material a caller presents in a request header: either an access token issued by the MCP authorization capability or a Key. Authenticating a Token yields an Actor and nothing more; what that Actor may do is governed by membership, Role, and Policy.
 
+An access token carries an Audience fixed when the member consents: the Gateways (LLM Gateway and Tool Gateway), or the Gateways and the Protocol API. Only a Configured Client may be granted the Protocol API Audience. On the Protocol API a token acts as the member of its grant's one Workspace and reaches no other Workspace; it never reaches Account or installation governance, and never manages Keys or Credentials, which outlive the grant. A Key reaches only the Gateways.
+
+## Configured Client
+
+An OAuth client the Installation declares, with a fixed identifier, name, and redirect addresses, as opposed to a client that registered itself. Its name is the Installation's, so consent may present it as an identity. Removing a client from the declaration withdraws its Protocol API Audience from existing grants, which keep the Gateways.
+
 ## Scope
 
 The explicit Workspace, or Workspace and member, within which one Core operation acts. The edge derives a Scope from the Actor and passes it to the operation. Scope replaces ambient identity: a capability that needs to know which Workspace or member it acts for receives that fact as an input rather than being constructed for one identity.

@@ -175,6 +175,11 @@ describe("PostgreSQL migrator", () => {
         hash: "01e224270025432478df1867406876376e84150de721c0fa0e2528f0e945f780",
         name: "20261019045133_drop-license",
       },
+      {
+        folderMillis: 1797028798000,
+        hash: "1f0a174262355bd4dc0eafa052ecc2873e73a81fd12e016c45d6eebfaf604136",
+        name: "20261211223958_oauth-audience",
+      },
     ])
     return migrations.map((migration) => `${migration.hash}:${migration.folderMillis}`).join("\n")
   }

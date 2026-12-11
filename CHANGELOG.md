@@ -7,6 +7,16 @@ application carries the version from the root `package.json`
 
 ## [Unreleased]
 
+### Added
+
+- OAuth access tokens on the control-plane API. An installation declares Configured Clients in `OAUTH_CLIENTS`; such
+  a client may ask for `scope=api`, and after consent its token acts as the member on Workspace and Session routes
+  (`Authorization: Bearer`, no cookie or `Origin` check). The token reaches only its grant's Workspace, and never
+  Account, installation, Key, or Credential routes. Other clients are unchanged: their tokens reach the LLM and Tool
+  Gateways only, and a request for `scope=api` gets `invalid_scope`. Token responses and server metadata now carry
+  `scope` and `scopes_supported`.
+- Loopback redirect URIs (`http://127.0.0.1`, `http://[::1]`) match on any port (RFC 8252 section 7.3).
+
 ### Changed
 
 - Bedrock deployment credentials and request signing no longer go through the model library's `BedrockAuth`, which

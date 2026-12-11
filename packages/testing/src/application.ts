@@ -1,6 +1,7 @@
 /** Scoped real Application fixture shared by backend, SDK, and browser tests. */
 export * as TestApp from "./application.js"
 
+import type { OAuthClient } from "@bymorning/schema/oauth-client"
 import { ByMorning, type ByMorningClient } from "@bymorning/client"
 import { Actor } from "@bymorning/core/actor"
 import { Auth } from "@bymorning/core/auth"
@@ -91,6 +92,8 @@ export interface Input {
    * variables. Pair with a non-loopback `appOrigin` for external sign-in flows.
    */
   readonly seed?: AuthProviderSchema.Seed
+  /** Configured Clients applied at boot, mirroring the OAUTH_CLIENTS deployment setting. */
+  readonly oauthClients?: ReadonlyArray<OAuthClient.Configured>
   /** Credential-at-rest Cipher backend; defaults to an ephemeral local key. */
   readonly cipher?: Cipher.Backend
   /** The deployment's AWS credential source; defaults to unavailable, as on a host without AWS. */
@@ -208,6 +211,7 @@ const acquire = (options: Input) =>
         configuration: installation,
         local,
         ...(options.seed === undefined ? {} : { seed: options.seed }),
+        ...(options.oauthClients === undefined ? {} : { oauthClients: options.oauthClients }),
         ...(options.banner === undefined ? {} : { banner: options.banner }),
       },
       deps: {

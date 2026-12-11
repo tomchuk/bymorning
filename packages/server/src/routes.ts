@@ -20,6 +20,7 @@ import { OAuthConsentHandler } from "./handlers/oauth-consent.js"
 import { schemaErrorLayer } from "./middleware/schema-error.js"
 import {
   accountLayer,
+  callerLayer,
   gatewayMiddlewareLayer,
   sessionWorkspaceMiddlewareLayer,
   workspaceMiddlewareLayer,
@@ -233,6 +234,7 @@ export const makeRoutes = (appOrigin: string, options: RouteOptions = {}) =>
     HttpApiBuilder.layer(AdminApi).pipe(Layer.provide(adminHandlers)),
   ).pipe(
     Layer.provide(accountLayer(options.cookiePolicy ?? WebCookie.secure, options.trustedProxies ?? [])),
+    Layer.provide(callerLayer(options.cookiePolicy ?? WebCookie.secure, options.trustedProxies ?? [])),
     Layer.provide(gatewayMiddlewareLayer),
     Layer.provide(spendMiddlewareLayer),
     Layer.provide(workspaceMiddlewareLayer(appOrigin)),

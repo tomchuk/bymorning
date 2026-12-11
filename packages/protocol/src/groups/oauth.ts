@@ -1,5 +1,6 @@
 import { OAuthAuthorization } from "@bymorning/schema/oauth-authorization"
 import { OAuthClient } from "@bymorning/schema/oauth-client"
+import { OAuthGrant } from "@bymorning/schema/oauth-grant"
 import { Workspace } from "@bymorning/schema/workspace"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -15,6 +16,10 @@ export const OAuthGroup = HttpApiGroup.make("api.oauth")
       clientName: Schema.String,
       clientID: OAuthClient.ID,
       redirectOrigins: Schema.Array(Schema.String),
+      // `api` asks to act as the member on the Protocol API, not just the Gateways. Only a Configured Client (named
+      // by the installation, so `clientName` is trustworthy) can ask for it.
+      audience: OAuthGrant.Audience,
+      configured: Schema.Boolean,
     }),
     error: OAuthRequestNotFoundError,
   }))

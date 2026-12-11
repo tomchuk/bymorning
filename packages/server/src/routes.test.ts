@@ -1084,6 +1084,7 @@ const oauthNode = makeGlobalNode({
   layer: Layer.succeed(
     OAuth.Service,
     OAuth.Service.of({
+      configure: () => Effect.void,
       resolveAccess: (token: string) =>
         Effect.sync(() => resolvedGatewayTokens.push(token)).pipe(
           Effect.as(

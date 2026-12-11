@@ -1,6 +1,7 @@
 import { OAuth } from "@bymorning/core/oauth"
 import { OAuthAuthorization } from "@bymorning/schema/oauth-authorization"
 import { OAuthClient } from "@bymorning/schema/oauth-client"
+import type { OAuthGrant } from "@bymorning/schema/oauth-grant"
 import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
@@ -28,7 +29,7 @@ const bodyText = Effect.fn("OAuthHandler.bodyText")(function* () {
 export const OAuthRawHandler = (appOrigin: string) => HttpApiBuilder.group(Api, "oauth.raw", (handlers) =>
   handlers
     .handleRaw("oauth.protectedResource", () => Effect.succeed(json({ resource: new URL("/mcp", appOrigin).href, authorization_servers: [new URL("/", appOrigin).href.replace(/\/$/, "")], bearer_methods_supported: ["header"] })))
-    .handleRaw("oauth.authorizationServer", () => Effect.succeed(json({ issuer: new URL("/", appOrigin).href.replace(/\/$/, ""), authorization_endpoint: new URL("/oauth/authorize", appOrigin).href, token_endpoint: new URL("/oauth/token", appOrigin).href, registration_endpoint: new URL("/oauth/register", appOrigin).href, response_types_supported: ["code"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"] })))
+    .handleRaw("oauth.authorizationServer", () => Effect.succeed(json({ issuer: new URL("/", appOrigin).href.replace(/\/$/, ""), authorization_endpoint: new URL("/oauth/authorize", appOrigin).href, token_endpoint: new URL("/oauth/token", appOrigin).href, registration_endpoint: new URL("/oauth/register", appOrigin).href, response_types_supported: ["code"], scopes_supported: ["gateway", "api"], grant_types_supported: ["authorization_code", "refresh_token"], code_challenge_methods_supported: ["S256"], token_endpoint_auth_methods_supported: ["none"] })))
     .handleRaw("oauth.register", () => Effect.gen(function* () {
       const raw = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(yield* bodyText())
       const decoded = Option.flatMap(raw, Schema.decodeUnknownOption(Registration))
@@ -44,14 +45,16 @@ export const OAuthRawHandler = (appOrigin: string) => HttpApiBuilder.group(Api, 
     }))
     .handleRaw("oauth.authorize", ({ query }) => Effect.gen(function* () {
       const clientID = Schema.decodeUnknownOption(OAuthClient.ID)(query.client_id)
-      if (Option.isNone(clientID) || query.redirect_uri === undefined) return HttpServerResponse.empty({ status: 400 })
+      const presented = query.redirect_uri
+      if (Option.isNone(clientID) || presented === undefined) return HttpServerResponse.empty({ status: 400 })
       const oauth = yield* OAuth.Service
       const client = yield* oauth.client(clientID.value)
-      if (client === undefined || !client.redirectUris.includes(query.redirect_uri)) return HttpServerResponse.empty({ status: 400 })
-      if (query.response_type !== "code") return oauthErrorRedirect(query.redirect_uri, "unsupported_response_type", query.state)
-      if (query.code_challenge === undefined || query.code_challenge_method !== "S256") return oauthErrorRedirect(query.redirect_uri, "invalid_request", query.state)
-      const id = yield* oauth.authorize({ clientID: client.id, redirectURI: query.redirect_uri, codeChallenge: query.code_challenge, ...(query.state === undefined ? {} : { state: query.state }) })
-      return redirect(new URL(`/oauth/consent?request=${encodeURIComponent(id)}`, appOrigin))
+      if (client === undefined || !client.redirectUris.some((registered) => redirectMatches(registered, presented))) return HttpServerResponse.empty({ status: 400 })
+      if (query.response_type !== "code") return oauthErrorRedirect(presented, "unsupported_response_type", query.state)
+      if (query.code_challenge === undefined || query.code_challenge_method !== "S256") return oauthErrorRedirect(presented, "invalid_request", query.state)
+      const id = yield* oauth.authorize({ clientID: client.id, redirectURI: presented, codeChallenge: query.code_challenge, audience: audience(query.scope), ...(query.state === undefined ? {} : { state: query.state }) }).pipe(Effect.option)
+      if (Option.isNone(id)) return oauthErrorRedirect(presented, "invalid_scope", query.state)
+      return redirect(new URL(`/oauth/consent?request=${encodeURIComponent(id.value)}`, appOrigin))
     }))
     .handleRaw("oauth.token", () => Effect.gen(function* () {
       const form = new URLSearchParams(yield* bodyText())
@@ -67,16 +70,49 @@ export const OAuthRawHandler = (appOrigin: string) => HttpApiBuilder.group(Api, 
         if (!code || !verifier || Option.isNone(clientID) || !redirectURI) return json({ error: "invalid_request" }, 400)
         const tokens = yield* oauth.exchangeCode({ code, verifier, clientID: clientID.value, redirectURI }).pipe(Effect.option)
         if (Option.isNone(tokens)) return json({ error: "invalid_grant" }, 400)
-        return json({ access_token: tokens.value.accessToken, token_type: "Bearer", expires_in: 3600, refresh_token: tokens.value.refreshToken })
+        return json(tokenResponse(tokens.value))
       }
       const refreshToken = form.get("refresh_token")
       const clientID = Schema.decodeUnknownOption(OAuthClient.ID)(form.get("client_id"))
       if (!refreshToken || Option.isNone(clientID)) return json({ error: "invalid_request" }, 400)
       const tokens = yield* oauth.refresh({ refreshToken, clientID: clientID.value }).pipe(Effect.option)
       if (Option.isNone(tokens)) return json({ error: "invalid_grant" }, 400)
-      return json({ access_token: tokens.value.accessToken, token_type: "Bearer", expires_in: 3600, refresh_token: tokens.value.refreshToken })
+      return json(tokenResponse(tokens.value))
     })),
 )
+
+/** RFC 6749 section 5.1. `api` includes Gateway access, so the granted scope lists both. */
+const tokenResponse = (tokens: OAuth.Tokens) => ({
+  access_token: tokens.accessToken,
+  token_type: "Bearer",
+  expires_in: 3600,
+  refresh_token: tokens.refreshToken,
+  scope: tokens.audience === "api" ? "gateway api" : "gateway",
+})
+
+/**
+ * The Audience a `scope` parameter asks for (RFC 6749 section 3.3, space-delimited). `api` asks for the Protocol API;
+ * anything else, including no scope or scopes ByMorning does not define, is the `gateway` Audience, which every MCP
+ * client received before scopes existed.
+ */
+export const audience = (scope: string | undefined): OAuthGrant.Audience =>
+  scope?.split(" ").includes("api") === true ? "api" : "gateway"
+
+/**
+ * Whether a presented redirect URI is the registered one. Exact match, except that a loopback IP redirect
+ * (`http://127.0.0.1` or `http://[::1]`) matches on any port (RFC 8252 section 7.3): a native app listens on a port it
+ * picks at sign-in.
+ */
+export const redirectMatches = (registered: string, presented: string): boolean => {
+  if (registered === presented) return true
+  if (!URL.canParse(registered) || !URL.canParse(presented)) return false
+  const [expected, actual] = [new URL(registered), new URL(presented)]
+  const loopback = (url: URL) => url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "[::1]")
+  if (!loopback(expected) || !loopback(actual)) return false
+  expected.port = ""
+  actual.port = ""
+  return expected.href === actual.href
+}
 
 function isValidRedirect(value: string) {
   if (!URL.canParse(value)) return false

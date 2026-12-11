@@ -20,6 +20,16 @@ These variables are not Workspace configuration. The server cannot start success
 - Setup derives each Auth Provider's callback URL from that same origin (`<origin>/auth/callback/<providerID>`) and shows it before you save; register it with your identity provider. A mismatched origin breaks browser requests and callbacks.
 - Rotating `WEB_COOKIE_KEY` invalidates encrypted login and authentication-attempt cookies. Coordinate rotation across every instance; mixed keys cause intermittent failures.
 
+## OAuth clients
+
+MCP clients register themselves and receive tokens for the LLM Gateway and the Tool Gateway. A client that should also use the control-plane API as the member (for example a native desktop or terminal client) must be declared by the installation as a Configured Client.
+
+| Variable | Required | Default | Constraint and behavior |
+| --- | --- | --- | --- |
+| `OAUTH_CLIENTS` | No | Unset | JSON array of `{ "id": "ocl_...", "name": "...", "redirectUris": ["..."] }`. Each entry becomes a Configured Client at boot; a client left out of a later boot loses API access, and its grants keep Gateway access only. An invalid value fails startup. |
+
+A Configured Client asks for API access with `scope=api` on `/oauth/authorize`; any other client asking for it receives `invalid_scope`. The consent page tells the member that the client will act as them in the chosen Workspace. Its tokens work on Workspace and Session routes as `Authorization: Bearer`, without the browser cookie or `Origin` check, but never on Account, installation, Key, or Credential routes. A loopback redirect (`http://127.0.0.1/...` or `http://[::1]/...`) matches on any port, as native apps pick a free port at sign-in.
+
 ## Database
 
 | Variable | Required | Default | Constraint and behavior |

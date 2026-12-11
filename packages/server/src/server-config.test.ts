@@ -12,7 +12,7 @@ describe("Server configuration", () => {
     expect(exit._tag).toBe("Success")
     if (exit._tag === "Success") {
       expect(exit.value.appOrigin.origin).toBe("http://localhost:3000")
-      expect(Object.keys(exit.value)).toEqual(["appOrigin"])
+      expect(exit.value).toEqual({ appOrigin: new URL("http://localhost:3000"), oauthClients: [] })
     }
   })
 
@@ -38,6 +38,26 @@ describe("Server configuration", () => {
         domains: ["example.com"],
       })
     }
+  })
+
+  it("reads Configured Clients from OAUTH_CLIENTS", async () => {
+    const exit = await read({
+      APP_ORIGIN: "https://app.example",
+      OAUTH_CLIENTS: JSON.stringify([
+        { id: "ocl_evening", name: "evening", redirectUris: ["http://127.0.0.1/callback"] },
+      ]),
+    })
+
+    expect(exit._tag).toBe("Success")
+    if (exit._tag === "Success")
+      expect(exit.value.oauthClients).toEqual([
+        { id: "ocl_evening", name: "evening", redirectUris: ["http://127.0.0.1/callback"] },
+      ])
+  })
+
+  it("rejects an OAUTH_CLIENTS value that is not a list of Configured Clients", async () => {
+    for (const value of ["not json", JSON.stringify([{ id: "evening", name: "evening", redirectUris: ["x"] }]), "[{}]"])
+      expect((await read({ APP_ORIGIN: "https://app.example", OAUTH_CLIENTS: value }))._tag).toBe("Failure")
   })
 
   it("rejects a partial AUTH_* set", async () => {

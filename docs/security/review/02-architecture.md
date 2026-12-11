@@ -232,7 +232,15 @@ Workspace, and only its hash and metadata persist. MCP clients obtain access
 tokens from the application's own OAuth authorization server. It offers
 dynamic client registration, authorization code with PKCE, one-hour access
 tokens, and rotating refresh tokens, all stored as hashes, with consent
-binding each grant to one Account, Workspace, and Role. A Tool that requires
+binding each grant to one Account, Workspace, and Role. Each grant has an
+Audience: the Gateways, or the Gateways and the Protocol API. Only a Configured
+Client, declared by the installation in `OAUTH_CLIENTS`, may be granted the
+Protocol API. Its bearer token reaches the Workspace and Session routes of its
+grant's Workspace only. It is exempt from the `Origin` check: a browser never
+attaches `Authorization` itself, so a cross-site request cannot forge one. It
+never reaches Account, installation, Key, or Credential routes, so a token
+cannot mint access that outlives its revocation. A request carrying both the
+cookie and a bearer token is refused. A Tool that requires
 interactive approval is not implicitly authorized for external Tool Gateway
 execution. LLM Gateway requests reserve spend against the Workspace and caller
 and pass the Limiter before any Provider exchange.

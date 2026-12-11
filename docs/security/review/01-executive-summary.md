@@ -79,7 +79,9 @@ identity provider, with per-provider admitted email domains. Login Sessions
 are durable server-side records, so sign-out and revocation take effect on the
 next request, and idle sessions are refused after 15 minutes. Programmatic
 access uses ByMorning-issued Keys, stored as hashes, or OAuth tokens from the
-application's own MCP authorization server.
+application's own MCP authorization server. Only clients the installation
+declares may receive tokens for the control-plane API, bound to one Workspace
+and excluded from Key and Credential management.
 
 Every request resolves to an Actor, a Workspace membership, and a Role (admin
 or member). Permission rules (allow, deny, ask) govern Tool execution, and

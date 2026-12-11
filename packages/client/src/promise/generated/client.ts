@@ -205,12 +205,6 @@ import type {
   McpServersDisconnectOutput,
   McpServersTestInput,
   McpServersTestOutput,
-  CredentialUpdateInput,
-  CredentialUpdateOutput,
-  CredentialActivateInput,
-  CredentialActivateOutput,
-  CredentialRemoveInput,
-  CredentialRemoveOutput,
   WebsearchProvidersInput,
   WebsearchProvidersOutput,
   WebsearchQueryInput,
@@ -273,22 +267,6 @@ import type {
   AgentDeleteOutput,
   ApiAuditListInput,
   ApiAuditListOutput,
-  ServiceAccountListInput,
-  ServiceAccountListOutput,
-  ServiceAccountCreateInput,
-  ServiceAccountCreateOutput,
-  ServiceAccountGetInput,
-  ServiceAccountGetOutput,
-  ServiceAccountUpdateInput,
-  ServiceAccountUpdateOutput,
-  ServiceAccountRemoveInput,
-  ServiceAccountRemoveOutput,
-  ServiceAccountKeyListInput,
-  ServiceAccountKeyListOutput,
-  ServiceAccountKeyCreateInput,
-  ServiceAccountKeyCreateOutput,
-  ServiceAccountKeyRevokeInput,
-  ServiceAccountKeyRevokeOutput,
   BudgetStatusInput,
   BudgetStatusOutput,
   BudgetLimitInput,
@@ -335,6 +313,28 @@ import type {
   FormReplyOutput,
   FormCancelInput,
   FormCancelOutput,
+  CredentialUpdateInput,
+  CredentialUpdateOutput,
+  CredentialActivateInput,
+  CredentialActivateOutput,
+  CredentialRemoveInput,
+  CredentialRemoveOutput,
+  ServiceAccountListInput,
+  ServiceAccountListOutput,
+  ServiceAccountCreateInput,
+  ServiceAccountCreateOutput,
+  ServiceAccountGetInput,
+  ServiceAccountGetOutput,
+  ServiceAccountUpdateInput,
+  ServiceAccountUpdateOutput,
+  ServiceAccountRemoveInput,
+  ServiceAccountRemoveOutput,
+  ServiceAccountKeyListInput,
+  ServiceAccountKeyListOutput,
+  ServiceAccountKeyCreateInput,
+  ServiceAccountKeyCreateOutput,
+  ServiceAccountKeyRevokeInput,
+  ServiceAccountKeyRevokeOutput,
 } from "./types.js"
 import { ClientError } from "./client-error.js"
 
@@ -2213,49 +2213,6 @@ export function make(options: ClientOptions) {
           ),
       },
     },
-    credential: {
-      update: (input: CredentialUpdateInput, requestOptions?: RequestOptions) =>
-        request<CredentialUpdateOutput>(
-          {
-            schemaKey: '["api.credential","credential.update"]',
-            method: "PATCH",
-            path: (params, wildcard) => `/api/credential/${encodeURIComponent(String(params["credentialID"]))}`,
-            params: { credentialID: input["credentialID"] },
-            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-            body: { label: input["label"] },
-            successStatus: 204,
-            empty: true,
-          },
-          requestOptions,
-        ),
-      activate: (input: CredentialActivateInput, requestOptions?: RequestOptions) =>
-        request<CredentialActivateOutput>(
-          {
-            schemaKey: '["api.credential","credential.activate"]',
-            method: "POST",
-            path: (params, wildcard) =>
-              `/api/credential/${encodeURIComponent(String(params["credentialID"]))}/activate`,
-            params: { credentialID: input["credentialID"] },
-            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-            successStatus: 204,
-            empty: true,
-          },
-          requestOptions,
-        ),
-      remove: (input: CredentialRemoveInput, requestOptions?: RequestOptions) =>
-        request<CredentialRemoveOutput>(
-          {
-            schemaKey: '["api.credential","credential.remove"]',
-            method: "DELETE",
-            path: (params, wildcard) => `/api/credential/${encodeURIComponent(String(params["credentialID"]))}`,
-            params: { credentialID: input["credentialID"] },
-            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-            successStatus: 204,
-            empty: true,
-          },
-          requestOptions,
-        ),
-    },
     websearch: {
       providers: (input?: WebsearchProvidersInput, requestOptions?: RequestOptions) =>
         request<WebsearchProvidersOutput>(
@@ -2737,123 +2694,6 @@ export function make(options: ClientOptions) {
           requestOptions,
         ),
     },
-    serviceAccount: {
-      list: (input?: ServiceAccountListInput, requestOptions?: RequestOptions) =>
-        request<ServiceAccountListOutput>(
-          {
-            schemaKey: '["api.service-account","service-account.list"]',
-            method: "GET",
-            path: (params, wildcard) => `/api/service-account`,
-            query: { ...(input?.["workspace"] === undefined ? {} : { workspace: input?.["workspace"] }) },
-            successStatus: 200,
-            empty: false,
-          },
-          requestOptions,
-        ),
-      create: (input: ServiceAccountCreateInput, requestOptions?: RequestOptions) =>
-        request<ServiceAccountCreateOutput>(
-          {
-            schemaKey: '["api.service-account","service-account.create"]',
-            method: "POST",
-            path: (params, wildcard) => `/api/service-account`,
-            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-            body: { name: input["name"], ...(input["policy"] === undefined ? {} : { policy: input["policy"] }) },
-            successStatus: 201,
-            empty: false,
-          },
-          requestOptions,
-        ),
-      get: (input: ServiceAccountGetInput, requestOptions?: RequestOptions) =>
-        request<ServiceAccountGetOutput>(
-          {
-            schemaKey: '["api.service-account","service-account.get"]',
-            method: "GET",
-            path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}`,
-            params: { id: input["id"] },
-            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-            successStatus: 200,
-            empty: false,
-          },
-          requestOptions,
-        ),
-      update: (input: ServiceAccountUpdateInput, requestOptions?: RequestOptions) =>
-        request<ServiceAccountUpdateOutput>(
-          {
-            schemaKey: '["api.service-account","service-account.update"]',
-            method: "PATCH",
-            path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}`,
-            params: { id: input["id"] },
-            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-            body: {
-              ...(input["name"] === undefined ? {} : { name: input["name"] }),
-              ...(input["policy"] === undefined ? {} : { policy: input["policy"] }),
-              ...(input["status"] === undefined ? {} : { status: input["status"] }),
-            },
-            successStatus: 200,
-            empty: false,
-          },
-          requestOptions,
-        ),
-      remove: (input: ServiceAccountRemoveInput, requestOptions?: RequestOptions) =>
-        request<ServiceAccountRemoveOutput>(
-          {
-            schemaKey: '["api.service-account","service-account.remove"]',
-            method: "DELETE",
-            path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}`,
-            params: { id: input["id"] },
-            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-            successStatus: 204,
-            empty: true,
-          },
-          requestOptions,
-        ),
-      key: {
-        list: (input: ServiceAccountKeyListInput, requestOptions?: RequestOptions) =>
-          request<ServiceAccountKeyListOutput>(
-            {
-              schemaKey: '["api.service-account","service-account.key.list"]',
-              method: "GET",
-              path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}/key`,
-              params: { id: input["id"] },
-              query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-              successStatus: 200,
-              empty: false,
-            },
-            requestOptions,
-          ),
-        create: (input: ServiceAccountKeyCreateInput, requestOptions?: RequestOptions) =>
-          request<ServiceAccountKeyCreateOutput>(
-            {
-              schemaKey: '["api.service-account","service-account.key.create"]',
-              method: "POST",
-              path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}/key`,
-              params: { id: input["id"] },
-              query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-              body: {
-                name: input["name"],
-                ...(input["timeExpires"] === undefined ? {} : { timeExpires: input["timeExpires"] }),
-              },
-              successStatus: 201,
-              empty: false,
-            },
-            requestOptions,
-          ),
-        revoke: (input: ServiceAccountKeyRevokeInput, requestOptions?: RequestOptions) =>
-          request<ServiceAccountKeyRevokeOutput>(
-            {
-              schemaKey: '["api.service-account","service-account.key.revoke"]',
-              method: "DELETE",
-              path: (params, wildcard) =>
-                `/api/service-account/${encodeURIComponent(String(params["id"]))}/key/${encodeURIComponent(String(params["keyID"]))}`,
-              params: { id: input["id"], keyID: input["keyID"] },
-              query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
-              successStatus: 204,
-              empty: true,
-            },
-            requestOptions,
-          ),
-      },
-    },
     budget: {
       status: (input?: BudgetStatusInput, requestOptions?: RequestOptions) =>
         request<BudgetStatusOutput>(
@@ -3179,6 +3019,166 @@ export function make(options: ClientOptions) {
           },
           requestOptions,
         ),
+    },
+    credential: {
+      update: (input: CredentialUpdateInput, requestOptions?: RequestOptions) =>
+        request<CredentialUpdateOutput>(
+          {
+            schemaKey: '["api.credential","credential.update"]',
+            method: "PATCH",
+            path: (params, wildcard) => `/api/credential/${encodeURIComponent(String(params["credentialID"]))}`,
+            params: { credentialID: input["credentialID"] },
+            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+            body: { label: input["label"] },
+            successStatus: 204,
+            empty: true,
+          },
+          requestOptions,
+        ),
+      activate: (input: CredentialActivateInput, requestOptions?: RequestOptions) =>
+        request<CredentialActivateOutput>(
+          {
+            schemaKey: '["api.credential","credential.activate"]',
+            method: "POST",
+            path: (params, wildcard) =>
+              `/api/credential/${encodeURIComponent(String(params["credentialID"]))}/activate`,
+            params: { credentialID: input["credentialID"] },
+            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+            successStatus: 204,
+            empty: true,
+          },
+          requestOptions,
+        ),
+      remove: (input: CredentialRemoveInput, requestOptions?: RequestOptions) =>
+        request<CredentialRemoveOutput>(
+          {
+            schemaKey: '["api.credential","credential.remove"]',
+            method: "DELETE",
+            path: (params, wildcard) => `/api/credential/${encodeURIComponent(String(params["credentialID"]))}`,
+            params: { credentialID: input["credentialID"] },
+            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+            successStatus: 204,
+            empty: true,
+          },
+          requestOptions,
+        ),
+    },
+    serviceAccount: {
+      list: (input?: ServiceAccountListInput, requestOptions?: RequestOptions) =>
+        request<ServiceAccountListOutput>(
+          {
+            schemaKey: '["api.service-account","service-account.list"]',
+            method: "GET",
+            path: (params, wildcard) => `/api/service-account`,
+            query: { ...(input?.["workspace"] === undefined ? {} : { workspace: input?.["workspace"] }) },
+            successStatus: 200,
+            empty: false,
+          },
+          requestOptions,
+        ),
+      create: (input: ServiceAccountCreateInput, requestOptions?: RequestOptions) =>
+        request<ServiceAccountCreateOutput>(
+          {
+            schemaKey: '["api.service-account","service-account.create"]',
+            method: "POST",
+            path: (params, wildcard) => `/api/service-account`,
+            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+            body: { name: input["name"], ...(input["policy"] === undefined ? {} : { policy: input["policy"] }) },
+            successStatus: 201,
+            empty: false,
+          },
+          requestOptions,
+        ),
+      get: (input: ServiceAccountGetInput, requestOptions?: RequestOptions) =>
+        request<ServiceAccountGetOutput>(
+          {
+            schemaKey: '["api.service-account","service-account.get"]',
+            method: "GET",
+            path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}`,
+            params: { id: input["id"] },
+            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+            successStatus: 200,
+            empty: false,
+          },
+          requestOptions,
+        ),
+      update: (input: ServiceAccountUpdateInput, requestOptions?: RequestOptions) =>
+        request<ServiceAccountUpdateOutput>(
+          {
+            schemaKey: '["api.service-account","service-account.update"]',
+            method: "PATCH",
+            path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}`,
+            params: { id: input["id"] },
+            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+            body: {
+              ...(input["name"] === undefined ? {} : { name: input["name"] }),
+              ...(input["policy"] === undefined ? {} : { policy: input["policy"] }),
+              ...(input["status"] === undefined ? {} : { status: input["status"] }),
+            },
+            successStatus: 200,
+            empty: false,
+          },
+          requestOptions,
+        ),
+      remove: (input: ServiceAccountRemoveInput, requestOptions?: RequestOptions) =>
+        request<ServiceAccountRemoveOutput>(
+          {
+            schemaKey: '["api.service-account","service-account.remove"]',
+            method: "DELETE",
+            path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}`,
+            params: { id: input["id"] },
+            query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+            successStatus: 204,
+            empty: true,
+          },
+          requestOptions,
+        ),
+      key: {
+        list: (input: ServiceAccountKeyListInput, requestOptions?: RequestOptions) =>
+          request<ServiceAccountKeyListOutput>(
+            {
+              schemaKey: '["api.service-account","service-account.key.list"]',
+              method: "GET",
+              path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}/key`,
+              params: { id: input["id"] },
+              query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+              successStatus: 200,
+              empty: false,
+            },
+            requestOptions,
+          ),
+        create: (input: ServiceAccountKeyCreateInput, requestOptions?: RequestOptions) =>
+          request<ServiceAccountKeyCreateOutput>(
+            {
+              schemaKey: '["api.service-account","service-account.key.create"]',
+              method: "POST",
+              path: (params, wildcard) => `/api/service-account/${encodeURIComponent(String(params["id"]))}/key`,
+              params: { id: input["id"] },
+              query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+              body: {
+                name: input["name"],
+                ...(input["timeExpires"] === undefined ? {} : { timeExpires: input["timeExpires"] }),
+              },
+              successStatus: 201,
+              empty: false,
+            },
+            requestOptions,
+          ),
+        revoke: (input: ServiceAccountKeyRevokeInput, requestOptions?: RequestOptions) =>
+          request<ServiceAccountKeyRevokeOutput>(
+            {
+              schemaKey: '["api.service-account","service-account.key.revoke"]',
+              method: "DELETE",
+              path: (params, wildcard) =>
+                `/api/service-account/${encodeURIComponent(String(params["id"]))}/key/${encodeURIComponent(String(params["keyID"]))}`,
+              params: { id: input["id"], keyID: input["keyID"] },
+              query: { ...(input["workspace"] === undefined ? {} : { workspace: input["workspace"] }) },
+              successStatus: 204,
+              empty: true,
+            },
+            requestOptions,
+          ),
+      },
     },
   }
 }

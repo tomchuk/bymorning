@@ -2760,14 +2760,6 @@ export type AgentConflictError = {
 export const isAgentConflictError = (value: unknown): value is AgentConflictError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "Agent.ConflictError"
 
-export type ServiceAccountNotFoundError = {
-  readonly _tag: "ServiceAccount.NotFoundError"
-  readonly id: string
-  readonly message: string
-}
-export const isServiceAccountNotFoundError = (value: unknown): value is ServiceAccountNotFoundError =>
-  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ServiceAccount.NotFoundError"
-
 export type PermissionNotFoundError = {
   readonly _tag: "Permission.NotFoundError"
   readonly requestID: string
@@ -2803,6 +2795,14 @@ export type FormAlreadyExistsError = {
 }
 export const isFormAlreadyExistsError = (value: unknown): value is FormAlreadyExistsError =>
   typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "Form.AlreadyExistsError"
+
+export type ServiceAccountNotFoundError = {
+  readonly _tag: "ServiceAccount.NotFoundError"
+  readonly id: string
+  readonly message: string
+}
+export const isServiceAccountNotFoundError = (value: unknown): value is ServiceAccountNotFoundError =>
+  typeof value === "object" && value !== null && "_tag" in value && value["_tag"] === "ServiceAccount.NotFoundError"
 
 export type ServerSystemHealthOutput = string
 
@@ -3200,6 +3200,8 @@ export type ApiOauthRequestGetOutput = {
   clientName: string
   clientID: string & Brand.Brand<"OAuthClient.ID">
   redirectOrigins: Array<string>
+  audience: "gateway" | "api"
+  configured: boolean
 }
 
 export type ApiOauthApproveInput = {
@@ -7175,28 +7177,6 @@ export type McpServersTestInput = {
 
 export type McpServersTestOutput = { ok: boolean; error?: string }
 
-export type CredentialUpdateInput = {
-  readonly credentialID: { readonly credentialID: string & Brand.Brand<"Credential.ID"> }["credentialID"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-  readonly label: { readonly label: string }["label"]
-}
-
-export type CredentialUpdateOutput = void
-
-export type CredentialActivateInput = {
-  readonly credentialID: { readonly credentialID: string & Brand.Brand<"Credential.ID"> }["credentialID"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-}
-
-export type CredentialActivateOutput = void
-
-export type CredentialRemoveInput = {
-  readonly credentialID: { readonly credentialID: string & Brand.Brand<"Credential.ID"> }["credentialID"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-}
-
-export type CredentialRemoveOutput = void
-
 export type WebsearchProvidersInput = {
   readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
 }
@@ -8557,168 +8537,6 @@ export type ApiAuditListOutput = {
   cursor?: string
 }
 
-export type ServiceAccountListInput = {
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-}
-
-export type ServiceAccountListOutput = Array<{
-  id: string & Brand.Brand<"ServiceAccount.ID">
-  workspaceID: string & Brand.Brand<"Workspace.ID">
-  name: string
-  status: "active" | "suspended"
-  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
-  timeCreated: globalThis.Date
-  timeUpdated: globalThis.Date
-  keyCount: number
-}>
-
-export type ServiceAccountCreateInput = {
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-  readonly name: {
-    readonly name: string
-    readonly policy?: {
-      readonly models?: ReadonlyArray<string> | undefined
-      readonly rpm?: number | undefined
-      readonly tpm?: number | undefined
-    }
-  }["name"]
-  readonly policy?: {
-    readonly name: string
-    readonly policy?: {
-      readonly models?: ReadonlyArray<string> | undefined
-      readonly rpm?: number | undefined
-      readonly tpm?: number | undefined
-    }
-  }["policy"]
-}
-
-export type ServiceAccountCreateOutput = {
-  id: string & Brand.Brand<"ServiceAccount.ID">
-  workspaceID: string & Brand.Brand<"Workspace.ID">
-  name: string
-  status: "active" | "suspended"
-  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
-  timeCreated: globalThis.Date
-  timeUpdated: globalThis.Date
-}
-
-export type ServiceAccountGetInput = {
-  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-}
-
-export type ServiceAccountGetOutput = {
-  id: string & Brand.Brand<"ServiceAccount.ID">
-  workspaceID: string & Brand.Brand<"Workspace.ID">
-  name: string
-  status: "active" | "suspended"
-  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
-  timeCreated: globalThis.Date
-  timeUpdated: globalThis.Date
-}
-
-export type ServiceAccountUpdateInput = {
-  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-  readonly name?: {
-    readonly name?: string
-    readonly policy?: {
-      readonly models?: ReadonlyArray<string> | undefined
-      readonly rpm?: number | undefined
-      readonly tpm?: number | undefined
-    }
-    readonly status?: "active" | "suspended"
-  }["name"]
-  readonly policy?: {
-    readonly name?: string
-    readonly policy?: {
-      readonly models?: ReadonlyArray<string> | undefined
-      readonly rpm?: number | undefined
-      readonly tpm?: number | undefined
-    }
-    readonly status?: "active" | "suspended"
-  }["policy"]
-  readonly status?: {
-    readonly name?: string
-    readonly policy?: {
-      readonly models?: ReadonlyArray<string> | undefined
-      readonly rpm?: number | undefined
-      readonly tpm?: number | undefined
-    }
-    readonly status?: "active" | "suspended"
-  }["status"]
-}
-
-export type ServiceAccountUpdateOutput = {
-  id: string & Brand.Brand<"ServiceAccount.ID">
-  workspaceID: string & Brand.Brand<"Workspace.ID">
-  name: string
-  status: "active" | "suspended"
-  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
-  timeCreated: globalThis.Date
-  timeUpdated: globalThis.Date
-}
-
-export type ServiceAccountRemoveInput = {
-  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-}
-
-export type ServiceAccountRemoveOutput = void
-
-export type ServiceAccountKeyListInput = {
-  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-}
-
-export type ServiceAccountKeyListOutput = Array<{
-  id: string & Brand.Brand<"ApiKey.ID">
-  workspaceID: string & Brand.Brand<"Workspace.ID">
-  serviceAccountID: string & Brand.Brand<"ServiceAccount.ID">
-  name: string
-  prefix: string
-  timeExpires?: globalThis.Date | undefined
-  timeUsed?: globalThis.Date | undefined
-  timeCreated: globalThis.Date
-  timeRevoked?: globalThis.Date | undefined
-}>
-
-export type ServiceAccountKeyCreateInput = {
-  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-  readonly name: { readonly name: string; readonly timeExpires?: globalThis.Date }["name"]
-  readonly timeExpires?: { readonly name: string; readonly timeExpires?: globalThis.Date }["timeExpires"]
-}
-
-export type ServiceAccountKeyCreateOutput = {
-  key: {
-    id: string & Brand.Brand<"ApiKey.ID">
-    workspaceID: string & Brand.Brand<"Workspace.ID">
-    serviceAccountID: string & Brand.Brand<"ServiceAccount.ID">
-    name: string
-    prefix: string
-    timeExpires?: globalThis.Date | undefined
-    timeUsed?: globalThis.Date | undefined
-    timeCreated: globalThis.Date
-    timeRevoked?: globalThis.Date | undefined
-  }
-  secret: string & Brand.Brand<"ApiKey.Secret">
-}
-
-export type ServiceAccountKeyRevokeInput = {
-  readonly id: {
-    readonly id: string & Brand.Brand<"ServiceAccount.ID">
-    readonly keyID: string & Brand.Brand<"ApiKey.ID">
-  }["id"]
-  readonly keyID: {
-    readonly id: string & Brand.Brand<"ServiceAccount.ID">
-    readonly keyID: string & Brand.Brand<"ApiKey.ID">
-  }["keyID"]
-  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
-}
-
-export type ServiceAccountKeyRevokeOutput = void
-
 export type BudgetStatusInput = {
   readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
 }
@@ -9968,3 +9786,187 @@ export type FormCancelInput = {
 }
 
 export type FormCancelOutput = void
+
+export type CredentialUpdateInput = {
+  readonly credentialID: { readonly credentialID: string & Brand.Brand<"Credential.ID"> }["credentialID"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+  readonly label: { readonly label: string }["label"]
+}
+
+export type CredentialUpdateOutput = void
+
+export type CredentialActivateInput = {
+  readonly credentialID: { readonly credentialID: string & Brand.Brand<"Credential.ID"> }["credentialID"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+}
+
+export type CredentialActivateOutput = void
+
+export type CredentialRemoveInput = {
+  readonly credentialID: { readonly credentialID: string & Brand.Brand<"Credential.ID"> }["credentialID"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+}
+
+export type CredentialRemoveOutput = void
+
+export type ServiceAccountListInput = {
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+}
+
+export type ServiceAccountListOutput = Array<{
+  id: string & Brand.Brand<"ServiceAccount.ID">
+  workspaceID: string & Brand.Brand<"Workspace.ID">
+  name: string
+  status: "active" | "suspended"
+  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
+  timeCreated: globalThis.Date
+  timeUpdated: globalThis.Date
+  keyCount: number
+}>
+
+export type ServiceAccountCreateInput = {
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+  readonly name: {
+    readonly name: string
+    readonly policy?: {
+      readonly models?: ReadonlyArray<string> | undefined
+      readonly rpm?: number | undefined
+      readonly tpm?: number | undefined
+    }
+  }["name"]
+  readonly policy?: {
+    readonly name: string
+    readonly policy?: {
+      readonly models?: ReadonlyArray<string> | undefined
+      readonly rpm?: number | undefined
+      readonly tpm?: number | undefined
+    }
+  }["policy"]
+}
+
+export type ServiceAccountCreateOutput = {
+  id: string & Brand.Brand<"ServiceAccount.ID">
+  workspaceID: string & Brand.Brand<"Workspace.ID">
+  name: string
+  status: "active" | "suspended"
+  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
+  timeCreated: globalThis.Date
+  timeUpdated: globalThis.Date
+}
+
+export type ServiceAccountGetInput = {
+  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+}
+
+export type ServiceAccountGetOutput = {
+  id: string & Brand.Brand<"ServiceAccount.ID">
+  workspaceID: string & Brand.Brand<"Workspace.ID">
+  name: string
+  status: "active" | "suspended"
+  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
+  timeCreated: globalThis.Date
+  timeUpdated: globalThis.Date
+}
+
+export type ServiceAccountUpdateInput = {
+  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+  readonly name?: {
+    readonly name?: string
+    readonly policy?: {
+      readonly models?: ReadonlyArray<string> | undefined
+      readonly rpm?: number | undefined
+      readonly tpm?: number | undefined
+    }
+    readonly status?: "active" | "suspended"
+  }["name"]
+  readonly policy?: {
+    readonly name?: string
+    readonly policy?: {
+      readonly models?: ReadonlyArray<string> | undefined
+      readonly rpm?: number | undefined
+      readonly tpm?: number | undefined
+    }
+    readonly status?: "active" | "suspended"
+  }["policy"]
+  readonly status?: {
+    readonly name?: string
+    readonly policy?: {
+      readonly models?: ReadonlyArray<string> | undefined
+      readonly rpm?: number | undefined
+      readonly tpm?: number | undefined
+    }
+    readonly status?: "active" | "suspended"
+  }["status"]
+}
+
+export type ServiceAccountUpdateOutput = {
+  id: string & Brand.Brand<"ServiceAccount.ID">
+  workspaceID: string & Brand.Brand<"Workspace.ID">
+  name: string
+  status: "active" | "suspended"
+  policy: { models?: Array<string> | undefined; rpm?: number | undefined; tpm?: number | undefined }
+  timeCreated: globalThis.Date
+  timeUpdated: globalThis.Date
+}
+
+export type ServiceAccountRemoveInput = {
+  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+}
+
+export type ServiceAccountRemoveOutput = void
+
+export type ServiceAccountKeyListInput = {
+  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+}
+
+export type ServiceAccountKeyListOutput = Array<{
+  id: string & Brand.Brand<"ApiKey.ID">
+  workspaceID: string & Brand.Brand<"Workspace.ID">
+  serviceAccountID: string & Brand.Brand<"ServiceAccount.ID">
+  name: string
+  prefix: string
+  timeExpires?: globalThis.Date | undefined
+  timeUsed?: globalThis.Date | undefined
+  timeCreated: globalThis.Date
+  timeRevoked?: globalThis.Date | undefined
+}>
+
+export type ServiceAccountKeyCreateInput = {
+  readonly id: { readonly id: string & Brand.Brand<"ServiceAccount.ID"> }["id"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+  readonly name: { readonly name: string; readonly timeExpires?: globalThis.Date }["name"]
+  readonly timeExpires?: { readonly name: string; readonly timeExpires?: globalThis.Date }["timeExpires"]
+}
+
+export type ServiceAccountKeyCreateOutput = {
+  key: {
+    id: string & Brand.Brand<"ApiKey.ID">
+    workspaceID: string & Brand.Brand<"Workspace.ID">
+    serviceAccountID: string & Brand.Brand<"ServiceAccount.ID">
+    name: string
+    prefix: string
+    timeExpires?: globalThis.Date | undefined
+    timeUsed?: globalThis.Date | undefined
+    timeCreated: globalThis.Date
+    timeRevoked?: globalThis.Date | undefined
+  }
+  secret: string & Brand.Brand<"ApiKey.Secret">
+}
+
+export type ServiceAccountKeyRevokeInput = {
+  readonly id: {
+    readonly id: string & Brand.Brand<"ServiceAccount.ID">
+    readonly keyID: string & Brand.Brand<"ApiKey.ID">
+  }["id"]
+  readonly keyID: {
+    readonly id: string & Brand.Brand<"ServiceAccount.ID">
+    readonly keyID: string & Brand.Brand<"ApiKey.ID">
+  }["keyID"]
+  readonly workspace?: { readonly workspace?: string & Brand.Brand<"Workspace.ID"> }["workspace"]
+}
+
+export type ServiceAccountKeyRevokeOutput = void

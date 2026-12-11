@@ -265,6 +265,7 @@ describe("Server Auth closed loop", () => {
         token_endpoint: `${appOrigin}/oauth/token`,
         registration_endpoint: `${appOrigin}/oauth/register`,
         response_types_supported: ["code"],
+        scopes_supported: ["gateway", "api"],
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
         token_endpoint_auth_methods_supported: ["none"],

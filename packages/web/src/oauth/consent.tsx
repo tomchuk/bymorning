@@ -108,7 +108,16 @@ export function OAuthConsent(): JSX.Element {
           {(current) => (
             <>
               <CardPage.Title>{current().request.clientName} wants access to a workspace</CardPage.Title>
-              <CardPage.Description>Choose the workspace this MCP client can access.</CardPage.Description>
+              <Show
+                when={current().request.audience === "api"}
+                fallback={<CardPage.Description>Choose the workspace this MCP client can access.</CardPage.Description>}
+              >
+                <CardPage.Description data-oauth-audience="api">
+                  This app is configured by your installation. It asks to act as you in the workspace you choose: read
+                  and run your sessions and use everything your role allows, except managing keys and credentials. You
+                  can revoke it at any time from your account settings.
+                </CardPage.Description>
+              </Show>
               <Show when={current().request.redirectOrigins.length > 0}>
                 <CardPage.Description data-oauth-destination>
                   After you approve, the result is sent to{" "}
@@ -120,8 +129,8 @@ export function OAuthConsent(): JSX.Element {
                       </>
                     )}
                   </For>
-                  . Continue only if you started this connection from that app. The name above is chosen by the app
-                  itself.
+                  . Continue only if you started this connection from that app.
+                  <Show when={!current().request.configured}> The name above is chosen by the app itself.</Show>
                 </CardPage.Description>
               </Show>
               <CardPage.Body>

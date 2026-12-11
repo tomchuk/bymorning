@@ -40,7 +40,8 @@ digest-pinned `image`; the Azure installer's ConfigMap component carries the exa
 ### You may add
 
 `SETUP_TOKEN`, `LOGIN_BANNER`, `SESSION_IDLE_TIMEOUT`, `SESSION_ABSOLUTE_TIMEOUT`, `AUTH_*` (seed one Auth Provider:
-`AUTH_ISSUER`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_PROVIDER`, `AUTH_EMAIL_DOMAINS`; all five or none), and any
+`AUTH_ISSUER`, `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`, `AUTH_PROVIDER`, `AUTH_EMAIL_DOMAINS`; all five or none),
+`OAUTH_CLIENTS` (the installation's Configured Clients, as JSON; see Server runtime in the docs), and any
 variable your installation document references through `{ "env": "NAME" }` (`CODE_INTERPRETER_ID` for AgentCore;
 `AWS_ROLE_ARN`, `AWS_WEB_IDENTITY_TOKEN_FILE`, `AWS_BEARER_TOKEN_BEDROCK` for Bedrock from Azure).
 
