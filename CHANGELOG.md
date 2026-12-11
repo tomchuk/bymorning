@@ -54,6 +54,11 @@ application carries the version from the root `package.json`
     removed both from the schema runtime, so the generator now does the first itself, and `packages/schema` records
     each brand with a `brand` helper.
 
+### Fixed
+
+- The OAuth consent page (`/oauth/consent`) loads on a built server. It answered 404 because every path under `/oauth`
+  was treated as a server route; only the Vite dev server served it.
+
 ### Security
 
 - POA&M-13 now lists one pre-release dependency, Drizzle ORM. Effect and the model library are GA releases.

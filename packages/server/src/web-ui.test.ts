@@ -42,8 +42,13 @@ it("serves embedded assets and falls back to the SPA without hiding server 404s"
   expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable")
   expect(asset.headers.get("content-type")).toBe("text/javascript; charset=utf-8")
 
+  const consent = await fetch(`${baseURL}/oauth/consent?request=oau_test`)
+  expect(consent.status).toBe(200)
+  expect(await consent.text()).toBe("<main>ByMorning</main>")
+
   expect((await fetch(`${baseURL}/assets/missing.js`)).status).toBe(404)
   expect((await fetch(`${baseURL}/api/missing`)).status).toBe(404)
+  expect((await fetch(`${baseURL}/oauth/missing`)).status).toBe(404)
   expect(await (await fetch(`${baseURL}/api/health`)).text()).toBe("healthy")
 })
 

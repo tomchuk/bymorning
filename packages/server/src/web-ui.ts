@@ -22,6 +22,8 @@ const contentTypes = {
   woff2: "font/woff2",
 } as const
 const serverPaths = ["/.well-known", "/auth", "/api", "/inference", "/mcp", "/oauth", "/system"]
+/** Application routes that sit under a server path prefix. */
+const applicationPaths = ["/oauth/consent"]
 
 /**
  * Content-Security-Policy for the single-page application document.
@@ -90,7 +92,10 @@ export const layer = (input?: { readonly assets?: AssetMap; readonly https?: boo
   HttpRouter.middleware(handler(input), { global: true })
 
 function serve(request: HttpServerRequest.HttpServerRequest, url: URL, assets: AssetMap, https: boolean) {
-  if (serverPaths.some((path) => url.pathname === path || url.pathname.startsWith(`${path}/`)))
+  if (
+    !applicationPaths.includes(url.pathname) &&
+    serverPaths.some((path) => url.pathname === path || url.pathname.startsWith(`${path}/`))
+  )
     return Effect.succeed(HttpServerResponse.empty({ status: 404 }))
   if (request.method !== "GET" && request.method !== "HEAD")
     return Effect.succeed(HttpServerResponse.empty({ status: 405 }))
