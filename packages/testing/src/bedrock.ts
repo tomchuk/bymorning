@@ -20,7 +20,11 @@ export interface Step {
     readonly headers: Readonly<Record<string, string>>
     readonly body: unknown
   }) => void
-  readonly transport: "converse" | "mantle"
+  /**
+   * `invoke` is InvokeModel for Claude, which streams Anthropic events inside event-stream frames (text only).
+   * `count` is CountTokens, which answers 24 input tokens.
+   */
+  readonly transport: "converse" | "mantle" | "invoke" | "count"
   readonly response: "text" | "tool" | "error" | "truncated" | "exception" | "cancel"
 }
 
@@ -53,7 +57,16 @@ export const make = Effect.fn("TestBedrock.make")(function* () {
       yield* Deferred.succeed(script.done, undefined)
       return HttpServerResponse.jsonUnsafe({ message: "secret upstream diagnostic" }, { status: 403 })
     }
-    const events = script.step.transport === "converse" ? converse(script.step.response) : mantle(script.step.response)
+    if (script.step.transport === "count") {
+      yield* Deferred.succeed(script.done, undefined)
+      return HttpServerResponse.jsonUnsafe({ inputTokens: 24 })
+    }
+    const events =
+      script.step.transport === "converse"
+        ? converse(script.step.response)
+        : script.step.transport === "invoke"
+          ? invoke()
+          : mantle(script.step.response)
     const data = Stream.fromIterable(events).pipe(
       // Split the binary prelude / SSE lines across physical chunks.
       Stream.flatMap((event) => Stream.make(event.slice(0, 7), event.slice(7))),
@@ -65,7 +78,7 @@ export const make = Effect.fn("TestBedrock.make")(function* () {
       Stream.ensuring(Deferred.succeed(script.done, undefined)),
     )
     return HttpServerResponse.stream(data, {
-      contentType: script.step.transport === "converse" ? "application/vnd.amazon.eventstream" : "text/event-stream",
+      contentType: script.step.transport === "mantle" ? "text/event-stream" : "application/vnd.amazon.eventstream",
     })
   }).pipe(
     Effect.catch((error) =>
@@ -188,6 +201,28 @@ const converse = (kind: Step["response"]) => {
     }),
   ]
 }
+/** Claude's streamed reply through InvokeModel: each Anthropic event is base64 JSON in a `chunk` frame. */
+const invoke = () =>
+  [
+    {
+      type: "message_start",
+      message: {
+        id: "msg_fixture",
+        type: "message",
+        role: "assistant",
+        content: [],
+        usage: { input_tokens: 10, cache_read_input_tokens: 2, cache_creation_input_tokens: 1, output_tokens: 1 },
+      },
+    },
+    { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "signature_delta", signature: "fixture-signature" } },
+    { type: "content_block_stop", index: 0 },
+    { type: "content_block_start", index: 1, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 1, delta: { type: "text_delta", text: "Hello 世界" } },
+    { type: "content_block_stop", index: 1 },
+    { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 5 } },
+    { type: "message_stop", "amazon-bedrock-invocationMetrics": { inputTokenCount: 13, outputTokenCount: 5 } },
+  ].map((event) => frame("chunk", { bytes: Buffer.from(JSON.stringify(event)).toString("base64") }))
 const mantle = (kind: Step["response"]) => {
   const tool = kind === "tool"
   let sequence = 0

@@ -11,6 +11,7 @@ export const layer = HttpApiBuilder.group(GatewayApi, "llm-gateway", (handlers) 
     .handleRaw("llm-gateway.openaiChat", ({ request }) => invoke("openai-chat", request))
     .handleRaw("llm-gateway.openaiResponses", ({ request }) => invoke("openai-responses", request))
     .handleRaw("llm-gateway.anthropicMessages", ({ request }) => invoke("anthropic-messages", request))
+    .handleRaw("llm-gateway.anthropicCountTokens", ({ request }) => count(request))
     .handleRaw("llm-gateway.googleGenerate", ({ request }) => invoke("google-generate", request)),
 )
 
@@ -18,6 +19,12 @@ const list = Effect.fn("LLMGatewayHandler.list")(function* (protocol: LLMGateway
   const gateway = yield* LLMGateway.Service
   const actor = yield* CurrentActor
   return respond(yield* gateway.list({ protocol, workspaceID: actor.properties.workspaceID }))
+})
+
+const count = Effect.fn("LLMGatewayHandler.count")(function* (request: HttpServerRequest.HttpServerRequest) {
+  const gateway = yield* LLMGateway.Service
+  const actor = yield* CurrentActor
+  return respond(yield* gateway.count({ request, workspaceID: actor.properties.workspaceID }))
 })
 
 const invoke = Effect.fn("LLMGatewayHandler.invoke")(function* (

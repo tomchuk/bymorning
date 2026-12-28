@@ -9,6 +9,7 @@ import { ProviderSchema } from "@bymorning/schema/provider"
 import { Context, Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpClientRequest } from "effect/http"
 import { Catalog } from "./catalog.js"
+import { bedrockFoundation } from "./catalog/region.js"
 import { Integration } from "./integration.js"
 import { Model } from "./model.js"
 import { Provider } from "./provider.js"
@@ -206,11 +207,16 @@ export const layer = Layer.effect(
               connection: plan.routing.connection,
               canonicalOrigin: urls.canonical.origin,
               plannedOrigin: urls.planned.origin,
-              apiID: selection.info.apiID,
-              path:
+              paths:
                 selected.route.protocol === "bedrock-converse"
-                  ? `/model/${encodeURIComponent(selection.info.apiID)}/converse-stream`
-                  : "/v1/responses",
+                  ? [
+                      ...["converse-stream", "invoke", "invoke-with-response-stream"].map(
+                        (action) => `/model/${encodeURIComponent(selection.info.apiID)}/${action}`,
+                      ),
+                      // CountTokens refuses inference profile IDs; it counts against the foundation model.
+                      `/model/${encodeURIComponent(bedrockFoundation(selection.info.apiID))}/count-tokens`,
+                    ]
+                  : ["/v1/responses"],
               service: selected.route.protocol === "bedrock-converse" ? "bedrock" : "bedrock-mantle",
             })
            : (request, handler) => {

@@ -147,7 +147,12 @@ export const gateway = new sst.aws.Service("Gateway", {
   scaling: { min: 1, max: 1 },
   permissions: [
     {
-      actions: ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock-mantle:CreateInference"],
+      actions: [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream",
+        "bedrock:CountTokens",
+        "bedrock-mantle:CreateInference",
+      ],
       resources: ["*"],
     },
     { actions: ["kms:GenerateDataKey", "kms:Decrypt"], resources: [cipher.arn] },

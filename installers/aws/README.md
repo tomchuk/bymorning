@@ -111,7 +111,7 @@ The example's `terraform.tfvars.example` lists every setting. The ones you are m
 | ------------------------------ | -------------- | ------------------------------------------------------------------------------------------ |
 | `internal`                     | `true`         | `false` makes the load balancer internet-facing; give it public subnets.                   |
 | `allowed_cidrs`                | required       | Who may reach the load balancer on 80 and 443.                                             |
-| `bedrock_model_arns`           | `[]`           | Models and inference profiles the task may invoke. No wildcards.                           |
+| `bedrock_model_arns`           | `[]`           | Models and inference profiles the task may invoke. No wildcards. Token counts for Claude use the foundation-model ARN in the home Region, so list it with each profile. |
 | `code_interpreter`             | `false`        | Adds an AgentCore Code Interpreter that opens no network connections (DNS still resolves). |
 | `cui_profile`                  | `false`        | The CUI profile: AgentCore only, no public Session links or Google plugin.                 |
 | `database.multi_az`            | `false`        | A standby in a second Availability Zone.                                                   |

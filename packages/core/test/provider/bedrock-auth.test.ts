@@ -37,7 +37,7 @@ describe("Bedrock authentication", () => {
         connection: { type: "credential", id, authKind: "bearer" },
         canonicalOrigin: canonical,
         plannedOrigin: canonical,
-        apiID: "amazon.nova-lite-v1:0",
+        paths: [path],
       })
       const authorization = yield* Ref.make<string | undefined>(undefined)
       const observe = (request: HttpClientRequest.HttpClientRequest) =>
@@ -78,7 +78,7 @@ describe("Bedrock authentication", () => {
         connection: { type: "credential", id, authKind: "bearer" },
         canonicalOrigin: canonical,
         plannedOrigin: "https://router.example",
-        apiID: "amazon.nova-lite-v1:0",
+        paths: [path],
       })(request(`${canonical}${path}`), (unchanged) => Effect.succeed(response(unchanged)))
       expect(yield* Ref.get(resolutions)).toBe(2)
     })
@@ -102,7 +102,7 @@ describe("Bedrock authentication", () => {
         connection: { type: "credential", id, authKind: "sigv4" },
         canonicalOrigin: canonical,
         plannedOrigin: canonical,
-        apiID: "amazon.nova-lite-v1:0",
+        paths: [path],
       })
       const observed = yield* Ref.make<HttpClientRequest.HttpClientRequest | undefined>(undefined)
       yield* auth(
@@ -145,7 +145,7 @@ describe("Bedrock authentication", () => {
         connection: { type: "credential", id, authKind: "sigv4" },
         canonicalOrigin: fips,
         plannedOrigin: fips,
-        apiID: "amazon.nova-lite-v1:0",
+        paths: [path],
       })
       const observed = yield* Ref.make<HttpClientRequest.HttpClientRequest | undefined>(undefined)
       yield* auth(request(`${fips}${path}`), (signed) => Ref.set(observed, signed).pipe(Effect.as(response(signed))))
@@ -172,7 +172,7 @@ describe("Bedrock authentication", () => {
         connection: { type: "credential", id, authKind: "bearer" },
         canonicalOrigin: canonical,
         plannedOrigin: canonical,
-        apiID: "amazon.nova-lite-v1:0",
+        paths: [path],
       })
       const handler = (value: HttpClientRequest.HttpClientRequest) =>
         Ref.update(physical, (count) => count + 1).pipe(Effect.as(response(value)))

@@ -64,6 +64,12 @@ export const LLMGatewayGroup = HttpApiGroup.make("llm-gateway")
       success: Empty,
     }).middleware(SpendMiddleware),
   )
+  // Token counting runs no inference, so it reserves no spend.
+  .add(
+    HttpApiEndpoint.post("llm-gateway.anthropicCountTokens", "/inference/anthropic/v1/messages/count_tokens", {
+      success: Empty,
+    }),
+  )
   .add(
     HttpApiEndpoint.post("llm-gateway.googleGenerate", "/inference/google/v1beta/models/:action", {
       success: Empty,

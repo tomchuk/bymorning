@@ -23,3 +23,14 @@ export const bedrockRegion = (upstream: string, region: string, siblings: Readon
   if (prefix !== undefined && commercial.has(prefix)) return false
   return !siblings.has(`us.${upstream}`)
 }
+
+/**
+ * The foundation-model ID that a Bedrock system-defined inference profile ID names, such as
+ * `anthropic.claude-sonnet-4-5-20250929-v1:0` for `us-gov.anthropic.claude-sonnet-4-5-20250929-v1:0`.
+ * Any other ID is returned unchanged. Some operations, such as CountTokens, accept only this form.
+ */
+export const bedrockFoundation = (upstream: string): string => {
+  const dot = upstream.indexOf(".")
+  const prefix = dot === -1 ? undefined : upstream.slice(0, dot)
+  return prefix !== undefined && (prefix === "us-gov" || commercial.has(prefix)) ? upstream.slice(dot + 1) : upstream
+}

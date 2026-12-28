@@ -7,7 +7,26 @@ application carries the version from the root `package.json`
 
 ## [Unreleased]
 
+### Added
+
+- LLM Gateway `POST /inference/anthropic/v1/messages/count_tokens`, so Claude Code shows exact context usage. Claude
+  on Amazon Bedrock is counted by Bedrock CountTokens against the foundation model, and native Anthropic routes by
+  the Provider. Counts are not billed or recorded. Other models answer 404, and Claude Code estimates as before.
+  Amazon Bedrock deployments need `bedrock:CountTokens`: the AWS installer and the SST stack now grant it, and
+  `bedrock_model_arns` must list the foundation-model ARN in the home Region.
+
 ### Changed
+
+- LLM Gateway Anthropic Messages requests for Claude on Amazon Bedrock go to Bedrock's InvokeModel API instead of
+  being translated to Converse. Prompt-cache breakpoints, thinking and effort settings, signed thinking blocks, and
+  context management now reach the model, and replies carry thinking signatures and cache token usage, so Claude Code
+  and Claude Desktop work through the gateway. Fields Bedrock does not accept (server tools, unknown betas,
+  `fallbacks`, and similar) are removed rather than refused, and the `x-bymorning-dropped-fields` reply header names
+  them. Top-level automatic caching becomes an explicit breakpoint on the last block. Other caller formats and
+  non-Claude Bedrock models still use the translation.
+- OpenAI Chat, OpenAI Responses, and Google Generate requests translated to Claude on Bedrock no longer fail when
+  the model returns signed thinking (Claude Opus 5.5 always does). Callers receive the reasoning text; the signature,
+  which those formats cannot carry, is dropped.
 
 - Bedrock deployment credentials and request signing no longer go through the model library's `BedrockAuth`, which
   `@opencode/ai` 2.x stops exporting (#43). Core resolves the deployment's AWS credentials through a new

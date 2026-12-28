@@ -81,7 +81,7 @@ locals {
         Sid       = "BedrockModels"
         Effect    = "Allow"
         Resource  = var.bedrock_model_arns
-        Action    = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"]
+        Action    = ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream", "bedrock:CountTokens"]
         Condition = null
       },
       # Bedrock Mantle (the OpenAI-compatible endpoint) supports only the default project.

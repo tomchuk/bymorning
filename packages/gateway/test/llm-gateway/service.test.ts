@@ -89,7 +89,7 @@ const configService = (gateway: ConfigGateway.Info | undefined, routing?: Readon
     }),
   )
 
-const catalogLayer = (format: "oa-compat" | "google") =>
+const catalogLayer = (format: "oa-compat" | "google" | "anthropic") =>
   Layer.succeed(
   CoreCatalog.Service,
   CoreCatalog.Service.of({
@@ -135,7 +135,7 @@ const catalogLayer = (format: "oa-compat" | "google") =>
 
 const googleCatalog = catalogLayer("google")
 
-const resolverLayer = (format: "oa-compat" | "google", url: string, headers: Record<string, string>) =>
+const resolverLayer = (format: "oa-compat" | "google" | "anthropic", url: string, headers: Record<string, string>) =>
   Layer.mock(ModelResolver.Service, {
     native: () =>
       Effect.succeed({
@@ -578,6 +578,62 @@ describe("LLMGateway", () => {
     )
   })
 
+
+  it.effect("counts tokens at a native Anthropic Provider without recording usage", () => {
+    const records = Ref.makeUnsafe<ReadonlyArray<Usage.RecordInput>>([])
+    const sentRequest = Ref.makeUnsafe<ReadonlyArray<Request>>([])
+    return withGateway({
+      http: recordingHttp(sentRequest, { input_tokens: 7 }),
+      records,
+      catalog: catalogLayer("anthropic"),
+      resolver: resolverLayer("anthropic", "https://provider.example/v1", { "x-api-key": "provider-secret" }),
+    })(
+      Effect.gen(function* () {
+        const gateway = yield* LLMGateway.Service
+        const reply = yield* gateway.count({
+          workspaceID,
+          request: post(
+            "https://gateway.example/inference/anthropic/v1/messages/count_tokens",
+            { model: publicModel, messages: [{ role: "user", content: "Hi" }] },
+            { ...authorized, "x-api-key": "caller-api-key", "anthropic-beta": "token-counting-2024-11-01" },
+          ),
+        })
+        expect(reply.status).toBe(200)
+        expect(yield* json(reply)).toEqual({ input_tokens: 7 })
+        const upstream = yield* firstSent(sentRequest)
+        expect(upstream.url).toBe("https://provider.example/v1/messages/count_tokens")
+        expect(upstream.headers.get("x-api-key")).toBe("provider-secret")
+        expect(upstream.headers.get("authorization")).toBeNull()
+        expect(upstream.headers.get("anthropic-version")).toBe("2023-06-01")
+        expect(upstream.headers.get("anthropic-beta")).toBe("token-counting-2024-11-01")
+        expect(yield* Effect.promise(() => upstream.json())).toEqual({
+          model: "upstream-luna",
+          messages: [{ role: "user", content: "Hi" }],
+        })
+        expect(yield* Ref.get(records)).toEqual([])
+      }),
+    )
+  })
+
+  it.effect("answers 404 for token counts on a Model it cannot count, without calling the Provider", () => {
+    const sentRequest = Ref.makeUnsafe<ReadonlyArray<Request>>([])
+    return withGateway({ http: recordingHttp(sentRequest, {}) })(
+      Effect.gen(function* () {
+        const gateway = yield* LLMGateway.Service
+        const reply = yield* gateway.count({
+          workspaceID,
+          request: post(
+            "https://gateway.example/inference/anthropic/v1/messages/count_tokens",
+            { model: publicModel, messages: [{ role: "user", content: "Hi" }] },
+            authorized,
+          ),
+        })
+        expect(reply.status).toBe(404)
+        expect(yield* json(reply)).toMatchObject({ type: "error", error: { type: "not_found_error" } })
+        expect(yield* Ref.get(sentRequest)).toEqual([])
+      }),
+    )
+  })
 
   it.effect("keeps the leased runtime available while a streaming body is consumed", () => {
     const records = Ref.makeUnsafe<ReadonlyArray<Usage.RecordInput>>([])

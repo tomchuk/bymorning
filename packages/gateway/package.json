@@ -21,6 +21,7 @@
     "@bymorning/util": "workspace:*",
     "@modelcontextprotocol/server": "2.3.1",
     "@opencode/ai": "catalog:",
+    "@smithy/eventstream-codec": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {

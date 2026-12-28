@@ -119,8 +119,8 @@ secret, decrypting only through Secrets Manager. The task role grants S3
 object operations on the storage bucket and use of the KMS key only through
 S3. It may use the key for Credential envelopes only with encryption context
 `bymorning=cipher`, and holds the four AgentCore session actions on the one
-Code Interpreter when it is enabled. For inference it grants `bedrock:InvokeModel`
-and `InvokeModelWithResponseStream` on the explicit `bedrock_model_arns` list,
+Code Interpreter when it is enabled. For inference it grants `bedrock:InvokeModel`,
+`InvokeModelWithResponseStream` and `CountTokens` on the explicit `bedrock_model_arns` list,
 refusing wildcards, and `bedrock-mantle:CreateInference` on the account's
 `project/default`; neither exists when the list is empty. Both role trust
 policies are pinned with `aws:SourceAccount` and `aws:SourceArn`, and the Code

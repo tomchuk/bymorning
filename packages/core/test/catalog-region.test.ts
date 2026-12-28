@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { bedrockRegion } from "../src/catalog/region.js"
+import { bedrockFoundation, bedrockRegion } from "../src/catalog/region.js"
 
 const sonnet = "anthropic.claude-sonnet-4-5-20250929-v1:0"
 const siblings = new Set([
@@ -48,4 +48,15 @@ describe("bedrockRegion", () => {
           expect(bedrockRegion(upstream, region, siblings), upstream).toBe(true)
       })
     })
+})
+
+describe("bedrockFoundation", () => {
+  it("names the foundation model of every system-defined profile", () => {
+    for (const prefix of ["us-gov", "us", "global", "eu", "au", "jp", "apac", "ca"])
+      expect(bedrockFoundation(`${prefix}.${sonnet}`), prefix).toBe(sonnet)
+  })
+  it("leaves foundation-model IDs unchanged", () => {
+    expect(bedrockFoundation(sonnet)).toBe(sonnet)
+    expect(bedrockFoundation("amazon.nova-pro-v1:0")).toBe("amazon.nova-pro-v1:0")
+  })
 })

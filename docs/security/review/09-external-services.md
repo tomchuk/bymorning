@@ -37,15 +37,15 @@ proxy, or VPC endpoints (§6.1).
 
 With `AWS_USE_FIPS_ENDPOINT=true`, always in AWS GovCloud (US) and by default
 in US commercial Regions, the AWS SDK clients use the `-fips` hostnames. Bedrock
-Converse traffic, which is signed in-process, is rerouted to the FIPS
-hostname. Bedrock Mantle has no FIPS endpoint and keeps its standard hostname,
+Converse and InvokeModel traffic, which is signed in-process, is rerouted to the
+FIPS hostname. Bedrock Mantle has no FIPS endpoint and keeps its standard hostname,
 announced at startup. The FIPS Bedrock Runtime hostname has its own
 PrivateLink service name, `com.amazonaws.<region>.bedrock-runtime-fips`; a
 `bedrock-runtime` interface endpoint's private DNS does not cover it.
 
 | Endpoint (AWS installer) | Used by | Purpose |
 | ------------------------ | ------- | ------- |
-| `bedrock-runtime-fips.<region>.amazonaws.com` (`bedrock-runtime` without FIPS) | Task | Converse inference for Bedrock Models |
+| `bedrock-runtime-fips.<region>.amazonaws.com` (`bedrock-runtime` without FIPS) | Task | Converse inference for Bedrock Models; InvokeModel for Anthropic Messages requests to Claude |
 | `bedrock-mantle.<region>.api.aws` | Task | Mantle inference, for Models the catalog serves through Mantle |
 | `bedrock-agentcore-fips.<region>.amazonaws.com` (`bedrock-agentcore` without FIPS) | Task | Code Interpreter session start, invoke, get, and stop, when `code_interpreter` is on |
 | `s3-fips.<region>.amazonaws.com` and bucket hostnames | Task | Storage bucket objects |

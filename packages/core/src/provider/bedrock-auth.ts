@@ -14,8 +14,8 @@ export interface Input {
   readonly connection: BedrockConnection
   readonly canonicalOrigin: string
   readonly plannedOrigin: string
-  readonly apiID: string
-  readonly path?: string
+  /** Request paths this middleware signs; any other request passes through unsigned. */
+  readonly paths: ReadonlyArray<string>
   readonly service?: "bedrock" | "bedrock-mantle"
 }
 
@@ -32,7 +32,7 @@ export const middleware =
       input.plannedOrigin !== input.canonicalOrigin ||
       physical.value.origin !== input.canonicalOrigin ||
       request.method !== "POST" ||
-      physical.value.pathname !== (input.path ?? `/model/${encodeURIComponent(input.apiID)}/converse-stream`) ||
+      !input.paths.includes(physical.value.pathname) ||
       physical.value.search !== ""
     )
       return handler(request)

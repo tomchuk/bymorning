@@ -469,7 +469,14 @@ export const make = (protocol: LLMGateway.Protocol, model: string, requestID: st
     push: (event: StreamEvent) =>
       Effect.gen(function* () {
         if (finished) return yield* new StreamError({ cause: "Provider emitted data after completion" })
-        if (event.type === "reasoning-start" || event.type === "reasoning-delta" || event.type === "reasoning-end") {
+        // Anthropic callers expect signed thinking back and would send a broken history without it, so refuse.
+        // OpenAI and Google formats have no field for it: their callers get the reasoning text, and the
+        // unsigned reasoning they send back is left out of the next Bedrock request. Claude models that
+        // always think, such as Opus 5.5, sign every reply, so refusing would make them unusable here.
+        if (
+          protocol === "anthropic-messages" &&
+          (event.type === "reasoning-start" || event.type === "reasoning-delta" || event.type === "reasoning-end")
+        ) {
           for (const metadata of Object.values(event.providerMetadata ?? {})) {
             const state = Option.getOrUndefined(Schema.decodeUnknownOption(opaque)(metadata))
             if (
